@@ -8,6 +8,9 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Atatürk memorial:** `/ataturk` opens with an animated signature, then shows an archival portrait,
+  an English quotation and a dedication. The desktop layout fits one screen, with readable scrolling on mobile
+  ([#123](https://github.com/Renanuya/buymeatokens-oss/pull/123)).
 - **README badges:** two new styles (`goal`, `supporters`) in the dashboard badge picker and at
   `/api/badge/<username>?style=goal|supporters`. The goal badge shows the creator's progress toward their
   funding goal in its chip (`12M / 50M`) ([#23](https://github.com/Renanuya/buymeatokens-oss/issues/23)).

@@ -1,0 +1,12 @@
+# Atatürk memorial assets
+
+Both assets are hosted locally. Visitors do not request images from third-party servers.
+
+- `portrait.webp`: [Spaarnestad Photo, SFA003017799](https://commons.wikimedia.org/wiki/File:Portret_van_de_Turkse_leider_Mustafa_Kemal_Ataturk_(Atat%C3%BCrk_Kemal_Pascha)_(1881-1938)_gekleed_in,_SFA003017799.jpg). Photographer unknown, circa 1925–1938. The archive describes the photograph as historically retouched. Public domain according to Wikimedia Commons. Converted from the original 2641 × 4043 JPEG to WebP at quality 95, preserving its original resolution. Displayed without additional filters; responsive image delivery uses quality 90.
+- `signature.svg`: [Signature of Mustafa Kemal Atatürk](https://commons.wikimedia.org/wiki/File:Signature_of_Mustafa_Kemal_Atat%C3%BCrk.svg). Public domain according to Wikimedia Commons. Original source file preserved. Its exact path data is copied into `src/app/ataturk/signature-path.ts` and rendered inline with a 0.8-unit rounded stroke in the site's ink color to give fine lines more weight. The opening animation reveals this single vector path through custom pen guides and a finishing mask; it does not substitute a handwriting font or use blur filters.
+
+Quotation: English translation of the complete Turkish passage supplied by the repository owner, beginning “Dünyada her şey için; uygarlık için, hayat için, başarı için en hakiki mürşit ilimdir; fendir.” The translation is presented in three paragraphs without abridgement; “ilim ve fen” is rendered as “knowledge and science.”
+
+The translation was reviewed against each sentence of the supplied Turkish. “Mürşit” is translated as “guide”; the discussion of scientific progress, the rejection of unchanged ancient rules, the speaker’s happiness and the educators’ pledge are all retained. English punctuation uses serial commas and no dashes. Each paragraph opens with a quotation mark, and only the final paragraph closes the quotation, following the convention for a quotation spanning multiple paragraphs.
+
+“Carelessness, ignorance, and error” preserves the source’s judgment of seeking guidance outside knowledge and science. “Develop and mature” retains the maturation of scientific knowledge. “Educate and nurture” conveys the educational and formative aspects of raising the new generation; “in the light of truth” retains the source’s imagery. This translation was prepared for the memorial from the supplied wording; it is not presented as an official English translation.

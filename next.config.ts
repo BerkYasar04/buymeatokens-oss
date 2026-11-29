@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  images: { qualities: [75, 90] },
   async headers() {
     // funding.json (https://fundingjson.org) and its ownership proof are read by
     // directories and validators, some of them in the browser.
