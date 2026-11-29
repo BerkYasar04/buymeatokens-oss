@@ -33,6 +33,8 @@ Public HTTP checks of buymeatokens.com found:
 - Google, Bing and Yandex ownership meta tags can be configured with `GOOGLE_SITE_VERIFICATION`,
   `BING_SITE_VERIFICATION` and `YANDEX_SITE_VERIFICATION`. DNS ownership verification also works;
   absent meta tags do not prove a site is unverified.
+- Yandex Webmaster uses the HTML ownership file `/yandex_95c4dc9679a6efac.html` for the operator's account.
+  Keep this public proof file in place after verification; it contains no login credentials.
 
 ## After production deployment
 
