@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { trackBadgeCopy } from "@/app/dashboard/badge-actions";
-import { Glyph } from "@/components/glyph";
+import { Glyph, SolidGlyph } from "@/components/glyph";
 import type { BadgeStyle } from "@/lib/creator-activity";
 
 /**
@@ -13,14 +13,17 @@ export function CopyButton({
   value,
   label = "Copy",
   badgeStyle,
+  filled = false,
   className = "size-[42px] rounded-xl border border-line bg-white hover:border-ink/30",
 }: {
   value: string;
   label?: string;
   badgeStyle?: BadgeStyle;
+  filled?: boolean;
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const Icon = filled ? SolidGlyph : Glyph;
   async function copy() {
     try {
       await navigator.clipboard.writeText(value);
@@ -39,13 +42,13 @@ export function CopyButton({
       aria-label={copied ? "Copied" : label}
       className={`relative grid shrink-0 place-items-center text-ink transition duration-200 ${copied ? "text-iris" : ""} ${className}`}
     >
-      <Glyph
+      <Icon
         name="copy"
         className={`absolute size-4 transition duration-200 ${copied ? "scale-50 opacity-0" : "scale-100 opacity-100"}`}
       />
-      <Glyph
+      <Icon
         name="check"
-        strokeWidth={2.5}
+        {...(filled ? {} : { strokeWidth: 2.5 })}
         className={`absolute size-4 transition duration-200 ${copied ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
       />
     </button>

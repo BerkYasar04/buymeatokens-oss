@@ -1,13 +1,15 @@
 import { Fragment, type CSSProperties, type ReactNode } from "react";
 import { SolidGlyph } from "./glyph";
+import { CopyButton } from "./copy-field";
 import { HeroDepth } from "./hero-depth";
+import { FlippableToken } from "./flippable-token";
+import tokenStyles from "./flippable-token.module.css";
 import { TokenCoin } from "./icons";
 import { Reveal, RevealLines } from "./reveal";
 import { HeroCta, type CreatorChip } from "./start-cta";
 
 /**
- * A small piece of the real product floating in a corner of the hero, tilted a little. The values are illustrative and
- * belong to no one: no names, no quotes, no other companies' products.
+ * A small piece of the product floating in a corner of the hero. Most are decorative; the page link is interactive.
  */
 function Piece({
   className,
@@ -15,16 +17,18 @@ function Piece({
   rotate,
   delay,
   children,
+  decorative = true,
 }: {
   className: string;
   depth: number;
   rotate: number;
   delay: number;
   children: ReactNode;
+  decorative?: boolean;
 }) {
   const style = { "--depth": depth, "--r": `${rotate}deg`, "--sd": `${delay}ms` } as CSSProperties;
   return (
-    <div aria-hidden className={`hero-piece ${className}`} style={style}>
+    <div aria-hidden={decorative || undefined} className={`hero-piece ${className}`} style={style}>
       <div className="hero-piece-card rounded-2xl bg-white p-3.5 text-left shadow-[0_22px_44px_-22px_rgba(28,28,30,0.3)] ring-1 ring-black/[0.06]">
         {children}
       </div>
@@ -56,16 +60,23 @@ export function HomeHero({ creators }: { creators: CreatorChip[] }) {
                 </div>
               </div>
             </Piece>
-            <Piece className="mb-5 max-lg:hidden" depth={0.8} rotate={4} delay={200}>
-              <div className="flex items-center gap-2.5 pr-1 text-[14px]">
-                <span className="grid size-8 place-items-center rounded-lg bg-paper text-ink">
-                  <SolidGlyph name="link" className="size-3.5" />
-                </span>
-                <span>
-                  <span className="text-muted">buymeatokens.com/</span>
-                  <span className="font-semibold text-ink">you</span>
-                </span>
-                <SolidGlyph name="copy" className="ml-1 size-3.5 text-muted" />
+            <Piece className="mb-5 max-lg:hidden" depth={0.8} rotate={4} delay={200} decorative={false}>
+              <div className="flex items-center gap-1 text-[14px]">
+                <a href="/ataturk" className="group inline-flex min-h-10 items-center gap-2.5 rounded-lg pr-1 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris">
+                  <span className="grid size-8 place-items-center rounded-lg bg-paper text-ink">
+                    <SolidGlyph name="link" className="size-3.5" />
+                  </span>
+                  <span>
+                    <span className="text-muted">buymeatokens.com/</span>
+                    <span className="font-semibold text-ink group-hover:underline">ataturk</span>
+                  </span>
+                </a>
+                <CopyButton
+                  value="https://buymeatokens.com/ataturk"
+                  label="Copy Atatürk page link"
+                  filled
+                  className="size-10 rounded-lg text-muted hover:bg-paper hover:text-iris focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris"
+                />
               </div>
             </Piece>
           </div>
@@ -75,7 +86,7 @@ export function HomeHero({ creators }: { creators: CreatorChip[] }) {
             afterLoad
             delay={120}
             stagger={140}
-            className="display text-[clamp(2.6rem,13.5vw,4.5rem)] sm:text-[clamp(2rem,min(7.4vw,12svh),6.75rem)]"
+            className={`${tokenStyles.headline} display text-[clamp(2.6rem,13.5vw,4.5rem)] sm:text-[clamp(2rem,min(7.4vw,12svh),6.75rem)]`}
             lines={[
               // Four lines on a phone, so the headline stays big; two from sm up, kept short enough for a laptop screen.
               <Fragment key="ship">
@@ -85,7 +96,7 @@ export function HomeHero({ creators }: { creators: CreatorChip[] }) {
               <Fragment key="tokens">
                 They cover the
                 <br className="sm:hidden" />{" "}
-                <TokenCoin className="size-[0.86em] -translate-y-[0.07em] align-middle" />{" "}
+                <FlippableToken />{" "}
                 <span className="text-iris">AI tokens.</span>
               </Fragment>,
             ]}

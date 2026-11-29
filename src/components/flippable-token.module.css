@@ -1,0 +1,140 @@
+.button {
+  position: relative;
+  display: inline-block;
+  width: .86em;
+  height: .86em;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  vertical-align: middle;
+  transform: translateY(-.07em);
+  cursor: pointer;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.button:focus-visible {
+  outline: 2px solid var(--color-iris, #5b6cf2);
+  outline-offset: 4px;
+  border-radius: 50%;
+}
+
+.flight, .coin {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.flight { perspective: 600px; }
+.coin {
+  --coin-radius: max(.349375em, 17.875px);
+  --coin-depth: max(.065em, 3px);
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateX(calc(var(--rest-angle) - 6deg)) rotateY(-6deg);
+}
+
+.front, .back {
+  position: absolute;
+  inset: 9.375%;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+}
+
+.front { transform: translateZ(calc(var(--coin-depth) / 2)); }
+.back { transform: rotateX(180deg) translateZ(calc(var(--coin-depth) / 2)); }
+
+/* Tangent panels close the cylinder between its faces, including when seen edge-on. */
+.rimSegment {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 5.5%;
+  height: var(--coin-depth);
+  transform: translate(-50%, -50%) rotateZ(var(--rim-angle)) translateY(calc(-1 * var(--coin-radius))) rotateX(90deg);
+  background-color: hsl(230 42% var(--rim-light));
+  background-image: linear-gradient(90deg, #ffffff45, transparent 20% 75%, #25224b55), linear-gradient(0deg, #00000025, transparent 25% 75%, #ffffff60);
+  backface-visibility: hidden;
+}
+.button[data-face="bmt"] .rimSegment { background-color: hsl(250 22% var(--rim-light)); }
+
+.surface {
+  display: grid;
+  width: 100%;
+  height: 100%;
+  place-items: center;
+  border-radius: 50%;
+  overflow: hidden;
+  border: max(1px, .015em) solid #b4bef7;
+  box-shadow: inset 0 .02em .025em #ffffffd0, inset 0 -.02em .02em #6876ba70;
+}
+.surface:not(.metallic) {
+  color: #1c1c1e;
+  border-color: transparent;
+  background: radial-gradient(circle closest-side, #dfe3fd 0 78%, var(--color-lilac) 79%);
+}
+.surface.metallic {
+  border-color: transparent;
+  box-shadow: inset 0 0 0 .02em #ffffff70, inset 0 0 0 .03em #6b599b30, inset 0 .01em .02em #ffffffd0;
+}
+.surface.metallic::after {
+  animation: glint 4.5s cubic-bezier(.2, .65, .3, 1) infinite;
+  transition: none;
+}
+.spark { width: 53%; height: 53%; }
+.mark { font: 800 .24em var(--font-display); letter-spacing: 0; text-shadow: 0 1px 0 #ffffffa0; }
+
+.button[data-idle="hop"] .flight { animation: idle-hop .6s ease-in-out both; }
+.button[data-idle="spin"] .coin { animation: idle-spin 2.2s ease-in-out both; }
+
+.button[data-flipping="true"] { z-index: 2; cursor: progress; }
+.button[data-flipping="true"] .flight {
+  animation: toss var(--toss-duration) both;
+}
+.button[data-flipping="true"] .coin {
+  animation: spin var(--toss-duration) cubic-bezier(.18, .55, .4, 1) both;
+}
+
+/* Let the coin leave the headline's entrance mask during a toss. */
+.headline:has([data-flipping="true"]) :global(.reveal-line) { overflow: visible; }
+
+@keyframes toss {
+  0% { transform: translate(0, 0) rotate(0); animation-timing-function: cubic-bezier(.2, .7, .3, 1); }
+  42% { transform: translate(var(--toss-x), var(--toss-height)) rotate(var(--toss-tilt)) scale(1.12); animation-timing-function: cubic-bezier(.55, 0, .85, .5); }
+  85% { transform: translate(0, 0) rotate(5deg); animation-timing-function: ease-out; }
+  93% { transform: translate(0, -.12em) rotate(-3deg); }
+  100% { transform: translate(0, 0) rotate(0); }
+}
+
+@keyframes spin {
+  from { transform: rotateX(calc(var(--flip-from) - 6deg)) rotateY(-6deg); }
+  to { transform: rotateX(calc(var(--flip-to) - 6deg)) rotateY(-6deg); }
+}
+
+@keyframes glint {
+  0%, 18% { transform: translateX(-110%); }
+  62%, 100% { transform: translateX(110%); }
+}
+
+@keyframes idle-hop {
+  0%, 100% { transform: translateY(0); }
+  40% { transform: translateY(-.08em); }
+  72% { transform: translateY(0); }
+  86% { transform: translateY(-.02em); }
+}
+
+@keyframes idle-spin {
+  from { transform: rotateX(calc(var(--rest-angle) - 6deg)) rotateY(-6deg); }
+  to { transform: rotateX(calc(var(--rest-angle) - 6deg)) rotateY(354deg); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .surface.metallic { animation: none; }
+  .surface.metallic::after { display: none; }
+  .button[data-idle="hop"] .flight,
+  .button[data-idle="spin"] .coin,
+  .button[data-flipping="true"] .flight,
+  .button[data-flipping="true"] .coin { animation-duration: 1ms; }
+}
