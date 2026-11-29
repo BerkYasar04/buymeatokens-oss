@@ -4,6 +4,7 @@
 
 - [Local development](development.md): set up, run and test buymeatokens on your machine
 - [Architecture](architecture.md): how the app, database, payment rails and crons fit together
+- [Search and AI discovery](search-discovery.md): audit findings, comparison pages and post-deployment indexing
 - [Payments](payments.md): Stripe, PayPal and USDC (with its known limitations)
 - [Stream alerts](stream-alerts.md): the OBS and Streamlabs browser source, its options and privacy rules
 - [Database](database.md): how the schema is applied and the rules for changing it

@@ -12,9 +12,13 @@ import { listRecentCreators } from "@/lib/applications";
 import { accessCopy } from "@/lib/access-copy";
 import { categoryOf, getPost, type Post } from "@/lib/blog";
 import { DISCORD_URL, IDEAS_URL } from "@/lib/config";
-import { faqJsonLd, jsonLdScript, organizationJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
+import { faqJsonLd, homepageJsonLd, jsonLdScript, organizationJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 
 const homeFaqs = (copy: ReturnType<typeof accessCopy>) => [
+  {
+    q: "What is Buy Me a Tokens?",
+    a: "Buy Me a Tokens (buymeatokens) is an open-source alternative to Buy Me a Coffee and Ko-fi for developers and makers. Supporters contribute money toward your AI tools, with 0% platform commission. Payments go directly to your own Stripe, PayPal or USDC wallet; provider and network fees may apply.",
+  },
   {
     q: "Can I start right away?",
     a: `Continue with GitHub, pick a page name and add PayPal, USDC or Stripe. ${copy.offer} Signing in or receiving application approval alone does not earn lifetime free access.`,
@@ -66,7 +70,7 @@ export default async function Home() {
   const faqs = homeFaqs(copy);
   const creators = await listRecentCreators().catch(() => []);
   const guides = GUIDE_SLUGS.map((slug) => getPost(slug)).filter((post): post is Post => Boolean(post));
-  const jsonLd = [organizationJsonLd(), websiteJsonLd(), softwareJsonLd(), faqJsonLd(faqs)];
+  const jsonLd = [organizationJsonLd(), websiteJsonLd(), homepageJsonLd(), softwareJsonLd(), faqJsonLd(faqs)];
   return (
     <>
       <Preloader />

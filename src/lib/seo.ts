@@ -6,9 +6,11 @@ import { query, str } from "./db";
 // all read from here so the product is described the same way everywhere.
 
 export const SITE_NAME = "buymeatokens";
+export const SITE_ALTERNATE_NAME = "Buy Me a Tokens";
+export const PRODUCT_IMAGE = "/images/creator-support-preview.webp";
 
 export const SITE_SUMMARY =
-  "buymeatokens is a support page for developers and makers: supporters buy them AI token bundles " +
+  "Buy Me a Tokens (buymeatokens) is an open-source Buy Me a Coffee and Ko-fi alternative for developers and makers: supporters buy them AI token bundles " +
   "(1M, 3M or 5M tokens) to help cover the AI tools behind their work. Payments go directly to the " +
   "creator's own Stripe, PayPal or USDC (Base) wallet, and buymeatokens takes a 0% platform commission.";
 
@@ -21,9 +23,10 @@ export function siteFacts(): string[] {
     "Money goes straight to the creator. buymeatokens never holds funds and takes 0% platform commission; payment provider and network fees still apply.",
     "Tokens are a unit of thanks: the creator receives money to spend on their own AI tools. buymeatokens does not sell or issue AI provider credits.",
     "Every page comes with a README badge that shows a live count of the tokens the community has bought.",
-    copy.open ? copy.offer : copy.pricing,
-    ...(copy.open ? [copy.pricing] : []),
-    "buymeatokens is built independently and is in early access.",
+    "The source code is available under the AGPL-3.0 license. One-off support is available today; recurring memberships, a digital shop and commissions are not available.",
+    copy.offer,
+    copy.pricing,
+    "buymeatokens is built independently.",
   ];
 }
 
@@ -36,8 +39,9 @@ export function organizationJsonLd(): JsonLd {
     "@type": "Organization",
     "@id": `${base}/#organization`,
     name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     url: base,
-    logo: `${base}/icon.svg`,
+    logo: { "@type": "ImageObject", url: `${base}/images/logo.png`, width: 512, height: 512 },
     description: SITE_SUMMARY,
     sameAs: [SOURCE_URL, DISCORD_URL],
   };
@@ -50,9 +54,30 @@ export function websiteJsonLd(): JsonLd {
     "@type": "WebSite",
     "@id": `${base}/#website`,
     name: SITE_NAME,
+    alternateName: SITE_ALTERNATE_NAME,
     url: base,
+    description: SITE_SUMMARY,
     inLanguage: "en",
     publisher: { "@id": `${base}/#organization` },
+  };
+}
+
+/** A product screenshot is distinct from the text-heavy social sharing card and the site logo. */
+export function homepageJsonLd(): JsonLd {
+  const base = appUrl();
+  return {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "@id": `${base}/#webpage`,
+    url: base,
+    name: SITE_ALTERNATE_NAME,
+    description: SITE_SUMMARY,
+    isPartOf: { "@id": `${base}/#website` },
+    about: { "@id": `${base}/#application` },
+    primaryImageOfPage: {
+      "@type": "ImageObject", url: `${base}${PRODUCT_IMAGE}`, width: 1440, height: 1000,
+      caption: "A buymeatokens creator page with AI-token bundles and direct support payments.",
+    },
   };
 }
 
@@ -61,11 +86,13 @@ export function softwareJsonLd(): JsonLd {
   return {
     "@context": "https://schema.org",
     "@type": "WebApplication",
+    "@id": `${base}/#application`,
     name: SITE_NAME,
     url: base,
     applicationCategory: "FinanceApplication",
     operatingSystem: "Web",
     description: SITE_SUMMARY,
+    screenshot: `${base}${PRODUCT_IMAGE}`,
     offers: { "@type": "Offer", price: "0", priceCurrency: "USD", description: "0% platform commission on support payments" },
     publisher: { "@id": `${base}/#organization` },
   };

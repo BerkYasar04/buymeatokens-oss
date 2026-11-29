@@ -15,6 +15,7 @@ const mono = JetBrains_Mono({ subsets: ["latin"], variable: "--font-mono-jb" });
 // Search engine ownership tags, set per environment so no verification code lives in the repo.
 const verification: Metadata["verification"] = {
   ...(process.env.GOOGLE_SITE_VERIFICATION ? { google: process.env.GOOGLE_SITE_VERIFICATION } : {}),
+  ...(process.env.YANDEX_SITE_VERIFICATION ? { yandex: process.env.YANDEX_SITE_VERIFICATION } : {}),
   ...(process.env.BING_SITE_VERIFICATION ? { other: { "msvalidate.01": process.env.BING_SITE_VERIFICATION } } : {}),
 };
 
@@ -22,15 +23,16 @@ export const metadata: Metadata = {
   metadataBase: new URL(process.env.APP_URL || "http://localhost:3000"),
   title: {
     // The search result title says what the product is; the brand line stays on link previews.
-    default: "buymeatokens: Let your users buy you AI tokens, 0% platform fee",
+    default: "Buy Me a Tokens (buymeatokens) · Support Developers",
     template: "%s · buymeatokens",
   },
   description:
-    "A support page for developers, paid in AI tokens. Supporters buy you 1M-token bundles; the money goes straight to your Stripe, PayPal or USDC wallet. 0% fee.",
+    "An open-source Buy Me a Coffee and Ko-fi alternative for developers. Fund AI tools via Stripe, PayPal or USDC with 0% platform commission.",
   applicationName: "buymeatokens",
   robots: {
     index: true,
     follow: true,
+    "max-image-preview": "large",
     googleBot: { index: true, follow: true, "max-snippet": -1, "max-image-preview": "large", "max-video-preview": -1 },
   },
   verification,

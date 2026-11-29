@@ -13,7 +13,7 @@ export const OFFICIAL_CONTACT = "hello@buymeatokens.com";
 
 /** Top-level routes and public files (src/app, public/), which a creator page at the same path would hide or break. */
 const ROUTES = [
-  "about", "account", "admin", "alerts", "api", "app", "apply", "billing", "blog", "contact", "dashboard", "directory",
+  "about", "account", "admin", "alerts", "alternatives", "api", "app", "apply", "billing", "blog", "contact", "dashboard", "directory",
   "docs", "explore", "faq", "funding", "help", "home", "leaderboard", "legal", "llms", "login", "logout", "new",
   "onboarding", "opengraph-image", "payments", "pricing", "privacy", "roadmap", "robots", "root", "security",
   "settings", "signin", "signup", "sitemap", "sounds", "static", "status", "support", "terms", "thanks", "token",

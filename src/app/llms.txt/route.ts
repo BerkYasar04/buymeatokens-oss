@@ -1,4 +1,5 @@
 import { CATEGORIES, getAllPosts } from "@/lib/blog";
+import { ALTERNATIVES } from "@/lib/alternatives";
 import { appUrl, DISCORD_URL } from "@/lib/config";
 import { SITE_SUMMARY, siteFacts } from "@/lib/seo";
 
@@ -31,6 +32,11 @@ ${siteFacts().map((fact) => `- ${fact}`).join("\n")}
 - [Roadmap](${base}/roadmap): planned features in priority order
 - [Example creator page](${base}/renanuya): what supporters see
 - [Community Discord](${DISCORD_URL}): feedback, project showcases, and other open source developers and supporters
+
+## Platform comparisons
+
+- [Alternatives for developers](${base}/alternatives): which support platform fits your project
+${ALTERNATIVES.map((alternative) => `- [${alternative.title}](${base}/alternatives/${alternative.slug}): ${alternative.description}`).join("\n")}
 
 ## Guides
 

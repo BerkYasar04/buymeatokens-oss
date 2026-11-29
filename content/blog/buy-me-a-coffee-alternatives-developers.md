@@ -1,8 +1,9 @@
 ---
 title: "Buy Me a Coffee Alternatives for Developers: Fees Compared (2026)"
 description: "Buy Me a Coffee, GitHub Sponsors, Ko-fi, Patreon, Open Collective and buymeatokens compared for developers: platform fees, where money goes and what fits best."
-answer: "For developers, GitHub Sponsors takes no fee on sponsorships from personal accounts, Ko-fi takes 0% on one-off tips, buymeatokens takes 0% and pays you directly, Buy Me a Coffee takes 5%, and Patreon and Open Source Collective take about 10%. Payment processing fees apply on all of them. Pick by audience: recurring sponsors, one-off tips or fiscal hosting."
+answer: "For developers, GitHub Sponsors takes no fee on sponsorships from personal accounts, Ko-fi's service fees depend on settings and payment type, buymeatokens takes 0% platform commission and pays you directly, and Buy Me a Coffee takes 5%. Patreon and Open Source Collective charge about 10%. Payment processing fees are separate. Pick by audience: recurring sponsors, one-off tips or fiscal hosting."
 date: 2026-11-24
+updated: 2026-11-29
 category: open-source
 keywords: buy me a coffee alternative, buy me a coffee alternatives for developers, github sponsors vs buy me a coffee, ko-fi vs buy me a coffee, open source donations platform, developer tip jar
 ---
@@ -11,12 +12,14 @@ If you build open source, developer tools or anything people rely on, at some po
 
 Here's how the main options compare on fees, where the money goes and who each one suits. Fees are as published at the time of writing; check each platform's pricing page before you decide, because they change.
 
+For a closer look at the tradeoffs, read our [Buy Me a Coffee alternative](/alternatives/buy-me-a-coffee) and [Ko-fi alternative](/alternatives/ko-fi) comparisons. Both explain what buymeatokens supports today and when the other platform may fit better.
+
 ## The quick comparison
 
 | Platform | Platform fee | Money goes to | Best for |
 | --- | --- | --- | --- |
 | GitHub Sponsors | 0% from personal accounts; up to 6% from organizations | Your GitHub Sponsors payouts | Recurring support from developers already on GitHub |
-| Ko-fi | 0% on one-off tips (free plan); 5% on memberships and shop | Your PayPal or Stripe | Simple one-off tips |
+| Ko-fi | 0–5% depending on payment type, plan and settings | Your PayPal or Stripe | Tips, memberships, shop sales and commissions |
 | buymeatokens | 0% | Directly to your own Stripe, PayPal or USDC wallet | Tips framed around the AI tools you pay for |
 | Buy Me a Coffee | 5% | Your payout account via Stripe | Creators who want tips, memberships and a shop in one place |
 | Patreon | 10% for pages launched since August 2025 | Patreon payouts | Membership communities with regular perks |
@@ -33,9 +36,9 @@ Payment processing fees from Stripe, PayPal or card networks apply on top of all
 
 ## Ko-fi
 
-[Ko-fi](https://help.ko-fi.com/hc/en-us/articles/360002506494-Does-Ko-fi-take-a-fee) takes no platform fee on one-off donations on its free plan, and a 5% fee on memberships, shop items and commissions unless you pay for its Gold plan.
+[Ko-fi](https://ko-fi.com/pricing) charges 0–5% service fees depending on payment type, plan and settings. Its free option can offer 0% on one-off tips, while the standard setting for new creators applies 5% on all payment types. Check the current plan and Contributor settings before assuming your tips have no service fee.
 
-- **Pros:** free for simple tips, very low friction for supporters, payments to your own PayPal or Stripe.
+- **Pros:** 0% service fees on simple tips with the appropriate settings, low friction for supporters, payments to your own PayPal or Stripe.
 - **Cons:** its design and audience lean toward artists and creators, so it can feel out of place in a developer README.
 
 ## Buy Me a Coffee
@@ -71,7 +74,7 @@ Pages created during the current testing period get lifetime free access to crea
 ## How to choose
 
 - **Most of your supporters are developers who'd sponsor monthly:** GitHub Sponsors.
-- **You want one-off thank-yous with the least friction:** Ko-fi or buymeatokens, both with no platform fee on one-off support.
+- **You want one-off thank-yous with the least friction:** Ko-fi with the appropriate fee settings, or buymeatokens with 0% platform commission on support.
 - **Your costs are mostly AI tools and you want the ask to say so:** buymeatokens. See [What AI costs an open source maintainer per month](/blog/ai-costs-open-source-maintainers).
 - **You're building a membership community with perks:** Patreon or Buy Me a Coffee memberships.
 - **A multi-maintainer project needs a shared, transparent budget:** Open Collective.
@@ -86,7 +89,7 @@ Whatever you choose, the placement and wording matter more than the platform. [H
 
 ### What is the cheapest Buy Me a Coffee alternative?
 
-For one-off tips, Ko-fi's free plan and buymeatokens both take 0% platform fee, and GitHub Sponsors takes no fee on sponsorships from personal accounts. Payment processing fees still apply everywhere.
+For one-off tips, Ko-fi can offer 0% service fees depending on settings, buymeatokens takes 0% platform commission, and GitHub Sponsors takes no fee on sponsorships from personal accounts. Payment processing fees still apply everywhere.
 
 ### Is GitHub Sponsors better than Buy Me a Coffee for open source?
 

@@ -8,12 +8,15 @@ const COLUMNS = [
       { href: "/#faq", label: "FAQs" },
       { href: "/directory", label: "Project directory" },
       { href: "/leaderboard", label: "Leaderboard" },
+      { href: "/alternatives/buy-me-a-coffee", label: "Buy Me a Coffee alternative" },
+      { href: "/alternatives/ko-fi", label: "Ko-fi alternative" },
     ],
   },
   {
     title: "Learn",
     links: [
       { href: "/blog", label: "Blog" },
+      { href: "/alternatives", label: "Compare platforms" },
       { href: "/roadmap", label: "Roadmap" },
       { href: "/about", label: "About & transparency" },
       { href: SOURCE_URL, label: "Source code on GitHub" },

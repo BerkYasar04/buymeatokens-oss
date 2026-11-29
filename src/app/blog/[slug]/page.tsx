@@ -71,7 +71,7 @@ export default async function BlogPostPage({ params }: Props) {
       wordCount: post.words,
       inLanguage: "en",
       author: { "@type": "Organization", "@id": `${base}/#organization`, name: "buymeatokens", url: `${base}/about` },
-      publisher: { "@type": "Organization", "@id": `${base}/#organization`, name: "buymeatokens", url: base, logo: { "@type": "ImageObject", url: `${base}/icon.svg` } },
+      publisher: { "@type": "Organization", "@id": `${base}/#organization`, name: "buymeatokens", url: base, logo: { "@type": "ImageObject", url: `${base}/images/logo.png`, width: 512, height: 512 } },
     },
     {
       "@context": "https://schema.org",
