@@ -37,7 +37,7 @@ export function SiteHeader({ surface = "paper" }: { surface?: "paper" | "white" 
                     Log in
                   </Link>
                   <Link href="/apply" className={CTA}>
-                    <span className="sm:hidden">Start</span>
+                    <span className="sm:hidden">Create page</span>
                     <span className="hidden sm:inline">Create your page</span> <ArrowUpRight className="size-3" />
                   </Link>
                   <MobileMenu links={[...LINKS, { href: "/apply", label: "Create your page" }, { href: "/login", label: "Log in" }]} />

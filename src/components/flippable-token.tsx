@@ -95,7 +95,7 @@ export function FlippableToken() {
       <button
         type="button"
         className={styles.button}
-        aria-label="Flip the token"
+        aria-label="Flip the BMT token"
         aria-disabled={Boolean(flip)}
         title="Flip the token"
         data-flipping={Boolean(flip)}

@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  images: { qualities: [75, 90] },
+  images: {
+    qualities: [75, 90],
+    remotePatterns: [
+      { protocol: "https", hostname: "avatars.githubusercontent.com", port: "", pathname: "/u/*", search: "?v=4" },
+    ],
+  },
   async headers() {
     // funding.json (https://fundingjson.org) and its ownership proof are read by
     // directories and validators, some of them in the browser.

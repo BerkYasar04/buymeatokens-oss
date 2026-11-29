@@ -85,19 +85,19 @@ export default async function AlternativePage({ params }: Props) {
           <section className="mt-12 space-y-4 leading-relaxed text-muted">
             <h2 className="text-2xl font-semibold text-ink">Which fits your project?</h2>
             <p>{alternative.chooseOurs}</p><p>{alternative.chooseTheirs}</p>
-            <p>buymeatokens is independently built and in early access. Its <a href={SOURCE_URL} className="text-iris underline underline-offset-4">AGPL-3.0 source code</a> is public. USDC payments are experimental, and payment methods depend on the creator&apos;s provider, country and account.</p>
+            <p>buymeatokens is independently built and in early access. Its <a href={SOURCE_URL} className="text-iris-ink underline underline-offset-4">AGPL-3.0 source code</a> is public. USDC payments are experimental, and payment methods depend on the creator&apos;s provider, country and account.</p>
           </section>
 
           <section className="mt-12 space-y-4 leading-relaxed text-muted">
             <h2 className="text-2xl font-semibold text-ink">What does buymeatokens cost?</h2>
             <p>0% platform commission on support payments. {copy.offer}</p>
-            <p>{copy.pricing} Earned lifetime free access is exempt. Provider and network fees are separate. See <Link href="/about#pricing" className="text-iris underline underline-offset-4">current pricing and commitments</Link>.</p>
+            <p>{copy.pricing} Earned lifetime free access is exempt. Provider and network fees are separate. See <Link href="/about#pricing" className="text-iris-ink underline underline-offset-4">current pricing and commitments</Link>.</p>
           </section>
 
           <section className="mt-12 space-y-4 leading-relaxed text-muted">
             <h2 className="text-2xl font-semibold text-ink">Try it alongside {alternative.name}</h2>
             <p>{alternative.migration}</p>
-            <p>Follow our guide to <Link href="/blog/add-support-button-github-readme" className="text-iris underline underline-offset-4">adding a support button to your GitHub README</Link> for the badge and FUNDING.yml setup.</p>
+            <p>Follow our guide to <Link href="/blog/add-support-button-github-readme" className="text-iris-ink underline underline-offset-4">adding a support button to your GitHub README</Link> for the badge and FUNDING.yml setup.</p>
             <div className="pt-2"><StartButton /></div>
           </section>
 
@@ -108,9 +108,9 @@ export default async function AlternativePage({ params }: Props) {
 
           <section className="mt-12">
             <h2 className="text-2xl font-semibold">Sources and other options</h2>
-            <ul className="mt-5 list-disc space-y-3 pl-5 leading-relaxed">{alternative.sources.map((source) => <li key={source.url}><a href={source.url} className="text-iris underline underline-offset-4">{source.label}</a></li>)}<li><Link href="/about" className="text-iris underline underline-offset-4">buymeatokens: current service, pricing and early-access terms</Link></li></ul>
-            <p className="mt-5 leading-relaxed text-muted">For GitHub Sponsors, Patreon and Open Collective, see our <Link href="/blog/buy-me-a-coffee-alternatives-developers" className="text-iris underline underline-offset-4">developer funding comparison</Link>.</p>
-            <nav aria-label="Other comparisons" className="mt-5 flex flex-wrap gap-5">{ALTERNATIVES.filter((other) => other.slug !== alternative.slug).map((other) => <Link key={other.slug} href={`/alternatives/${other.slug}`} className="text-iris underline underline-offset-4">{other.title}</Link>)}</nav>
+            <ul className="mt-5 list-disc space-y-3 pl-5 leading-relaxed">{alternative.sources.map((source) => <li key={source.url}><a href={source.url} className="text-iris-ink underline underline-offset-4">{source.label}</a></li>)}<li><Link href="/about" className="text-iris-ink underline underline-offset-4">buymeatokens: current service, pricing and early-access terms</Link></li></ul>
+            <p className="mt-5 leading-relaxed text-muted">For GitHub Sponsors, Patreon and Open Collective, see our <Link href="/blog/buy-me-a-coffee-alternatives-developers" className="text-iris-ink underline underline-offset-4">developer funding comparison</Link>.</p>
+            <nav aria-label="Other comparisons" className="mt-5 flex flex-wrap gap-5">{ALTERNATIVES.filter((other) => other.slug !== alternative.slug).map((other) => <Link key={other.slug} href={`/alternatives/${other.slug}`} className="text-iris-ink underline underline-offset-4">{other.title}</Link>)}</nav>
           </section>
         </article>
       </main>

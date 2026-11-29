@@ -58,7 +58,8 @@ Public HTTP checks of buymeatokens.com found:
    Separate countries, devices, brand queries and comparison URLs. Save dated AI-search examples with their
    cited sources; one generated answer is not a reliable visibility metric.
 6. Seek relevant, independent coverage: real developer writeups, accurate software-directory profiles,
-   project README funding links and community reviews. Publishing to external sites needs separate authorization.
+   project README funding links and community reviews. Use the prepared first-party listing copy and the
+   publisher's actual submission rules; contacting other people requires explicit instruction.
    Do not buy links or fabricate reviews, usage statistics, awards or recommendations.
 
 ## Local validation
@@ -71,7 +72,38 @@ in built HTML, and the sitemap contains the image namespace and image entries.
 Headless Edge rendered the built HTML and CSS at 1440px and 390px with no page-level horizontal overflow.
 These checks used intercepted local build artifacts, without a running web server or database; they do
 not replace production HTTP checks after deployment. The comparison table scrolls within its own container
-on narrow screens. IndexNow was checked in dry-run mode only; no submissions were sent.
+on narrow screens. These were the initial checks before the operational work below.
+
+## Deployment and operator follow-up
+
+- [PR #129](https://github.com/Renanuya/buymeatokens-oss/pull/129) and
+  [PR #130](https://github.com/Renanuya/buymeatokens-oss/pull/130) were merged and deployed.
+  Public asset, comparison-page and sitemap checks passed. Forty requests across ten crawler user agents and
+  four public pages returned 200 with the intended canonical and no noindex directive. This does not test
+  requests from real crawler IP addresses or establish indexing.
+- Google Search Console accepted the sitemap submission and the Buy Me a Coffee comparison's indexing request
+  after its live check. Home-page and Ko-fi inspections remain pending while native Chrome interaction is stopped
+  to preserve the operator's game focus. An invalid Ko-fi inspection was not submitted for indexing.
+- Yandex ownership was verified, and five discovery URLs were submitted for reindexing. Its sitemap panel was
+  read-only during a service incident, so sitemap submission there remains pending. The file is available at
+  `/sitemap.xml` and declared in robots.txt.
+- IndexNow accepted all 59 public sitemap URLs with HTTP 200 after explicit operator instruction. This receipt
+  does not establish whether participating engines have indexed them. Do not repeatedly submit unchanged URLs.
+- Bing's existing site property is accessible, but its sitemap status and URL inspection remain unverified.
+  Finish that panel review through a foreground-safe connection or when native Chrome interaction is permitted.
+- The supplied Google screenshot shows a blog result with a generic icon. The page declares accessible SVG and
+  ICO icons, and Google's favicon service returned the correct code logo during follow-up. That service response
+  does not establish that every search result has refreshed its favicon cache.
+- A public audit checked all 59 sitemap URLs and seven extra internal links. It found `/apply` missing its own
+  canonical and inheriting the home-page description; the follow-up fixes both. No broken internal links or
+  duplicate titles were found. Mobile lab checks also identified image-transfer, intro-timing, link-text and
+  contrast issues addressed in the follow-up.
+
+See [visual review and lab measurements](reviews/seo-audit-2026-11-29/README.md),
+[listing copy and submission dependencies](search-listing-kit.md), and
+[repeatable search monitoring](search-monitoring.md). No directory submission, independent customer story,
+AI recommendation benchmark or real-user Core Web Vitals pass is claimed. The PageSpeed API and UI returned
+quota errors during the field-data check; use Search Console field reports when accessible.
 
 ## Practical limits
 

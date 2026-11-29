@@ -25,7 +25,11 @@ import { getCurrentUser } from "@/lib/session";
 import type { User } from "@/lib/users";
 import { ApplyForm } from "./apply-form";
 
-export const metadata: Metadata = { title: "Apply for early access" };
+export const metadata: Metadata = {
+  title: "Apply for early access",
+  description: "Create your buymeatokens support page, connect a payment method and let your project's users contribute toward your AI tools.",
+  alternates: { canonical: "/apply" },
+};
 export const dynamic = "force-dynamic";
 
 function InvitedBy({ referrer, priority = true }: { referrer: User | null; priority?: boolean }) {

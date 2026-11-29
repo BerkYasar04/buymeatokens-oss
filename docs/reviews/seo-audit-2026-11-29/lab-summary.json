@@ -1,0 +1,192 @@
+{
+  "note": "Production and local environments differ. Local home has no live creator data. Lab data is not field Core Web Vitals.",
+  "reports": [
+    {
+      "environment": "public production before",
+      "version": "13.6.0",
+      "url": "https://buymeatokens.com/",
+      "fetchedAt": "2026-11-29T15:21:35.208Z",
+      "categories": {
+        "performance": 86,
+        "accessibility": 96,
+        "best-practices": 100,
+        "seo": 92
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1128.9685,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 3960.9685,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 38.5,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "environment": "public production before",
+      "version": "13.6.0",
+      "url": "https://buymeatokens.com/alternatives/buy-me-a-coffee",
+      "fetchedAt": "2026-11-29T15:24:09.645Z",
+      "categories": {
+        "performance": 100,
+        "accessibility": 96,
+        "best-practices": 100,
+        "seo": 92
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 950.607,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 950.607,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 66,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "environment": "public production before",
+      "version": "13.6.0",
+      "url": "https://buymeatokens.com/blog/fund-your-ai-tokens",
+      "fetchedAt": "2026-11-29T15:29:24.139Z",
+      "categories": {
+        "performance": 97,
+        "accessibility": 96,
+        "best-practices": 100,
+        "seo": 92
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 962.139,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 962.139,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 207.0000000000001,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "environment": "local production build, unreachable DB",
+      "version": "13.6.0",
+      "url": "http://127.0.0.1:3148/",
+      "fetchedAt": "2026-11-29T17:14:11.683Z",
+      "categories": {
+        "performance": 98,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1233.884,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 1233.884,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 71,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "environment": "local production build, unreachable DB",
+      "version": "13.6.0",
+      "url": "http://127.0.0.1:3148/alternatives/buy-me-a-coffee",
+      "fetchedAt": "2026-11-29T17:16:17.402Z",
+      "categories": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1056.0294,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 1056.0294,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 81,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    },
+    {
+      "environment": "local production build, unreachable DB",
+      "version": "13.6.0",
+      "url": "http://127.0.0.1:3148/blog/fund-your-ai-tokens",
+      "fetchedAt": "2026-11-29T17:23:05.884Z",
+      "categories": {
+        "performance": 100,
+        "accessibility": 100,
+        "best-practices": 100,
+        "seo": 100,
+        "agentic-browsing": 100
+      },
+      "metrics": {
+        "first-contentful-paint": {
+          "value": 1210.6477,
+          "unit": "millisecond"
+        },
+        "largest-contentful-paint": {
+          "value": 1210.6477,
+          "unit": "millisecond"
+        },
+        "total-blocking-time": {
+          "value": 39.00000000000023,
+          "unit": "millisecond"
+        },
+        "cumulative-layout-shift": {
+          "value": 0,
+          "unit": "unitless"
+        }
+      },
+      "warnings": []
+    }
+  ]
+}

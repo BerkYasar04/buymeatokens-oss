@@ -10,6 +10,7 @@
   --color-lilac: #cdd2fb;
   --color-lilac-soft: #eef0fe;
   --color-iris: #5b6cf2;
+  --color-iris-ink: #4858cf;
   --color-fuel: #aeb8fa;
 
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
@@ -384,7 +385,7 @@ html[data-auth="in"] .auth-in { display: contents; }
 }
 .blog-prose strong { font-weight: 600; color: var(--color-ink); }
 .blog-prose a {
-  color: var(--color-iris);
+  color: var(--color-iris-ink);
   text-decoration: underline;
   text-decoration-thickness: 1px;
   text-underline-offset: 3px;

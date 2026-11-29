@@ -61,6 +61,7 @@ function CreatorsRow({ creators, className = "" }: { creators: CreatorChip[]; cl
           <Avatar
             name={c.displayName || c.username}
             url={c.avatarUrl}
+            imageSize={44}
             className="size-11 rounded-full! bg-white! text-xs text-iris ring-[3px] ring-white"
           />
         </Link>
@@ -70,7 +71,7 @@ function CreatorsRow({ creators, className = "" }: { creators: CreatorChip[]; cl
         signedOut={
           <a
             href="/api/auth/github"
-            className="relative inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-iris/40 bg-lilac-soft pl-3.5 pr-4 text-[14px] font-semibold tracking-[-0.01em] text-iris ring-[3px] ring-white transition-colors hover:border-iris hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-iris"
+            className="relative inline-flex h-11 items-center gap-1.5 whitespace-nowrap rounded-full border border-dashed border-iris/40 bg-lilac-soft pl-3.5 pr-4 text-[14px] font-semibold tracking-[-0.01em] text-iris-ink ring-[3px] ring-white transition-colors hover:border-iris hover:bg-white focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-iris"
           >
             <SolidGlyph name="plus" className="size-3.5" />
             Next spot is yours

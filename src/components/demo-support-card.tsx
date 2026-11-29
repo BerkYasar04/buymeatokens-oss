@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
+import Image from "next/image";
 import { SolidGlyph, PaymentMark } from "./glyph";
 import { play, prefetchSounds } from "@/lib/sound";
 import { SoundToggle } from "./sound-toggle";
@@ -265,9 +266,8 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         className="relative rounded-[18px] border border-line bg-white p-5 text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] max-[360px]:p-4"
       >
         <div className="flex items-center gap-3">
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            src="https://github.com/renanuya.png?size=96"
+          <Image
+            src="https://avatars.githubusercontent.com/u/69991160?v=4"
             alt=""
             width={36}
             height={36}
@@ -301,7 +301,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
                 className={tile(active)}
               >
                 <span className="font-display text-base font-semibold leading-none tracking-[-0.04em] text-ink">{n}M</span>
-                <span className={`mt-1 text-[14px] font-medium leading-none ${active ? "text-iris" : "text-muted"}`}>${n * PRICE}</span>
+                <span className={`mt-1 text-[14px] font-medium leading-none ${active ? "text-iris-ink" : "text-muted"}`}>${n * PRICE}</span>
               </button>
             );
           })}
@@ -382,7 +382,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
               }
             }}
             className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold text-white transition duration-200 ${
-              done ? "bg-ink" : "bg-iris hover:brightness-110"
+              done ? "bg-ink" : "bg-iris-ink hover:brightness-110"
             } ${status === "pressing" ? "scale-[0.97]" : ""} disabled:opacity-100`}
           >
             {done ? (

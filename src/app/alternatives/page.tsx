@@ -29,7 +29,7 @@ export default function AlternativesPage() {
             <article key={alternative.slug} className="card p-6 sm:p-8">
               <h2 className="text-2xl font-semibold"><Link href={`/alternatives/${alternative.slug}`} className="hover:text-iris">{alternative.title}</Link></h2>
               <p className="mt-4 leading-relaxed text-muted">{alternative.description}</p>
-              <Link href={`/alternatives/${alternative.slug}`} className="mt-6 inline-block font-semibold text-iris underline underline-offset-4">Compare with {alternative.name}</Link>
+              <Link href={`/alternatives/${alternative.slug}`} className="mt-6 inline-block font-semibold text-iris-ink underline underline-offset-4">Compare with {alternative.name}</Link>
             </article>
           ))}
         </div>
@@ -38,8 +38,8 @@ export default function AlternativesPage() {
           <figcaption className="mt-3 text-sm text-muted">A creator page with illustrative data. Creators set their own bundle prices and payment methods.</figcaption>
         </figure>
         <p className="mt-10 max-w-3xl leading-relaxed text-muted">
-          Looking for recurring sponsors or a shared project budget? Our <Link href="/blog/buy-me-a-coffee-alternatives-developers" className="text-iris underline underline-offset-4">developer funding comparison</Link> also
-          covers GitHub Sponsors, Patreon and Open Collective. Read <Link href="/about" className="text-iris underline underline-offset-4">About &amp; transparency</Link> for current pricing and early-access terms.
+          Looking for recurring sponsors or a shared project budget? Our <Link href="/blog/buy-me-a-coffee-alternatives-developers" className="text-iris-ink underline underline-offset-4">developer funding comparison</Link> also
+          covers GitHub Sponsors, Patreon and Open Collective. Read <Link href="/about" className="text-iris-ink underline underline-offset-4">About &amp; transparency</Link> for current pricing and early-access terms.
         </p>
       </main>
       <SiteFooter />

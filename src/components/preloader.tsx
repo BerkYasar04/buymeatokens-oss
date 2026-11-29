@@ -25,7 +25,9 @@ export function Preloader() {
 
   useEffect(() => {
     if (introAlreadyPlayed()) return;
-    const started = performance.now();
+    // The CSS logo animation starts at first paint, before hydration. Count its visible time rather than making
+    // slower devices wait the full intro duration a second time after React becomes ready.
+    const started = performance.getEntriesByName("first-contentful-paint")[0]?.startTime ?? performance.now();
     const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const loaded =
       document.readyState === "complete"
@@ -33,7 +35,7 @@ export function Preloader() {
         : new Promise<void>((r) => window.addEventListener("load", () => r(), { once: true }));
     let cancelled = false;
     void (async () => {
-      await Promise.race([Promise.all([loaded, document.fonts?.ready]), sleep(MAX_MS)]);
+      await Promise.race([Promise.all([loaded, document.fonts?.ready]), sleep(Math.max(0, MAX_MS - (performance.now() - started)))]);
       await sleep(Math.max(0, MIN_MS - (performance.now() - started)));
       if (cancelled) return;
       setPhase("out");
