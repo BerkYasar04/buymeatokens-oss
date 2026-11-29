@@ -2,15 +2,17 @@
 
 const HEADERS = { Accept: "application/vnd.github+json", "User-Agent": "buymeatokens" };
 
-async function ghFetch(path: string, revalidate = 0, accept = HEADERS.Accept): Promise<Response | null> {
+async function ghFetch(path: string, revalidate = 0, accept = HEADERS.Accept, onFailure?: (reason: string) => void): Promise<Response | null> {
   const headers = { ...HEADERS, Accept: accept };
+  const signal = AbortSignal.timeout(4000);
   try {
     return await fetch(`https://api.github.com${path}`, {
       headers: process.env.GITHUB_TOKEN ? { ...headers, Authorization: `Bearer ${process.env.GITHUB_TOKEN}` } : headers,
-      signal: AbortSignal.timeout(4000),
+      signal,
       ...(revalidate ? { next: { revalidate } } : { cache: "no-store" as const }),
     });
   } catch {
+    onFailure?.(signal.aborted ? "request timed out after 4000ms" : "network request failed");
     return null;
   }
 }
@@ -253,19 +255,35 @@ const ISSUE_PAGES_MAX = 5;
 /**
  * Every issue in `repo` with `label`, open and closed (pull requests left out), following GitHub's pages. Null when
  * GitHub didn't answer (any page), so callers can tell "none" from "couldn't ask". Cached for five minutes.
+ * Optional failure details contain only status and numeric rate-limit headers, never credentials or response bodies.
  */
-export async function labelledIssues(repo: string, label: string): Promise<GithubIssue[] | null> {
+export async function labelledIssues(repo: string, label: string, onFailure?: (reason: string) => void): Promise<GithubIssue[] | null> {
   const raw: RawIssue[] = [];
   for (let page = 1; page <= ISSUE_PAGES_MAX; page++) {
-    const res = await ghFetch(`/repos/${repo}/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`, 300);
-    if (!res?.ok) return null;
+    const fail = (reason: string) => onFailure?.(`page ${page}, ${process.env.GITHUB_TOKEN ? "token" : "anonymous"} authentication: ${reason}`);
+    const res = await ghFetch(`/repos/${repo}/issues?labels=${encodeURIComponent(label)}&state=all&per_page=100&page=${page}`, 300, HEADERS.Accept, fail);
+    if (!res) return null;
+    if (!res.ok) {
+      const limits = ["x-ratelimit-remaining", "x-ratelimit-reset", "retry-after"].flatMap((name) => {
+        const value = res.headers.get(name);
+        return value && /^\d+$/.test(value) ? [`${name}=${value}`] : [];
+      });
+      fail([`HTTP ${res.status}`, ...limits].join(", "));
+      return null;
+    }
     let data: unknown;
     try {
       data = await res.json();
-    } catch {
+    } catch (error) {
+      fail(error instanceof SyntaxError ? "invalid JSON response"
+        : error instanceof Error && (error.name === "AbortError" || error.name === "TimeoutError") ? "response body timed out after 4000ms"
+        : "response body could not be read");
       return null;
     }
-    if (!Array.isArray(data)) return null;
+    if (!Array.isArray(data)) {
+      fail("expected an issue list");
+      return null;
+    }
     raw.push(...(data as RawIssue[]));
     if (!/rel="next"/.test(res.headers.get("link") ?? "")) break;
   }

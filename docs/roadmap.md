@@ -60,3 +60,9 @@ on the *Now* card (the first four) and on `layout: wide` cards (all of them).
 The issues are fetched without a token (or with `GITHUB_TOKEN` when it's set), cached for five minutes. If a refresh
 fails, the site keeps serving the last page that worked. If GitHub is unreachable while the site is being built, the
 page shows a link to the roadmap issues until the next refresh.
+
+If a refresh fails, the admin alert and server error include the failing page, whether the request used a token,
+and the HTTP status with numeric rate-limit/reset/retry headers, or a network, timeout or response-format reason.
+No token, response body or raw network error is logged. A `403`/`429` with `x-ratelimit-remaining=0` indicates the
+API limit; configure the optional `GITHUB_TOKEN` in the deployment to increase the anonymous allowance. A failed
+refresh still preserves the last good page rather than replacing it with empty content.
