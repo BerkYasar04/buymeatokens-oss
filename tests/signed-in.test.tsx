@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 import { CreatorPageCta } from "../src/components/creator-page-cta";
 import { SiteHeader } from "../src/components/site-header";
 import type { User } from "../src/lib/users";
-import { StartCta } from "../src/components/start-cta";
+import { HeroCta, StartButton } from "../src/components/start-cta";
 import { SIGNED_IN_PATTERN, SIGNED_IN_SCRIPT } from "../src/lib/signed-in-hint";
 
 /** Runs the <head> script against a fake document and returns what it set. */
@@ -61,13 +61,34 @@ describe("calls to action", () => {
   });
 
   it("sends signed-in visitors on the home page to their dashboard", () => {
-    const html = renderToStaticMarkup(<StartCta livePageHref="/someone" />);
+    const html = renderToStaticMarkup(<StartButton />);
     const out = variant(html, "auth-out");
     const inn = variant(html, "auth-in");
     expect(out).toContain('href="/api/auth/github"');
     expect(inn).toContain('href="/dashboard"');
     expect(inn).toContain("Go to your dashboard");
     expect(inn).not.toMatch(/Create your page|\/api\/auth\/github/);
+  });
+
+  it("does the same in the hero, where the open spot beside the creators starts sign-up too", () => {
+    const creators = [
+      { username: "ada", displayName: "Ada", avatarUrl: null },
+      { username: "lin", displayName: "", avatarUrl: "https://avatars.githubusercontent.com/u/1?v=4" },
+    ];
+    const html = renderToStaticMarkup(<HeroCta creators={creators} />);
+    const [button, spot] = html.split('href="/ada"');
+    expect(variant(button, "auth-out")).toContain('href="/api/auth/github"');
+    expect(variant(button, "auth-in")).toContain('href="/dashboard"');
+    expect(variant(button, "auth-in")).not.toMatch(/Create your page|\/api\/auth\/github/);
+    // The open spot is only for signed-out visitors; signed in, you already have yours.
+    expect(variant(spot, "auth-out")).toContain('href="/api/auth/github"');
+    expect(variant(spot, "auth-out")).toContain("Next spot is yours");
+    expect(variant(spot, "auth-in")).not.toContain("href=");
+    // Old links to the early access block still land on the call to action.
+    expect(html).toContain('id="early-access"');
+    expect(html).toContain("Visit lin&#x27;s page");
+    // No creators yet: just the button.
+    expect(renderToStaticMarkup(<HeroCta creators={[]} />)).not.toContain("Next spot");
   });
 });
 

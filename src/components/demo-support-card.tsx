@@ -1,15 +1,21 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type CSSProperties } from "react";
-import { BundleOptions } from "./bundle-options";
+import { SolidGlyph, PaymentMark } from "./glyph";
 import { play, prefetchSounds } from "@/lib/sound";
 import { SoundToggle } from "./sound-toggle";
-import { ArrowUpRight, TokenTile } from "./icons";
+import { TokenCoin } from "./icons";
 
 type Status = "idle" | "pressing" | "processing" | "done";
 type Point = { x: number; y: number };
 
 const PRICE = 5;
+
+/** The real support card's amount tile: lilac-soft with an iris edge when picked. */
+const tile = (active: boolean) =>
+  `flex h-[50px] min-w-0 flex-col items-center justify-center rounded-xl border text-center transition duration-200 ${
+    active ? "border-iris bg-lilac-soft ring-4 ring-iris/10" : "border-line bg-white hover:border-ink/30"
+  }`;
 const START_COUNT = 128;
 // Token tiles that hop out of the button after a "payment" and fly into the README badge:
 // sideways spread of the hop, tilt, start delay.
@@ -57,6 +63,11 @@ function useCountUp(target: number) {
   const [shown, setShown] = useState(target);
   const from = useRef(target);
   useEffect(() => {
+    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      setShown(target);
+      from.current = target;
+      return;
+    }
     const start = from.current;
     if (start === target) return;
     const t0 = performance.now();
@@ -74,11 +85,18 @@ function useCountUp(target: number) {
 }
 
 /**
- * Preview of a creator's support widget for the landing page. It plays itself: a cursor picks a bundle and
- * pays, tokens rise out of the card and the README badge counts up. Clicking it hands control to the visitor.
+ * Preview of a creator's support widget for the landing page. It plays itself: a cursor picks a bundle, types a
+ * name and a note, and pays; tokens rise out of the card and the README badge counts up. Clicking it hands control
+ * to the visitor.
  */
 export function DemoSupportCard({ className = "" }: { className?: string }) {
   const [units, setUnits] = useState(1);
+  const [custom, setCustom] = useState(false);
+  const [method, setMethod] = useState<"paypal" | "usdc">("paypal");
+  const [name, setName] = useState("");
+  const [message, setMessage] = useState("");
+  // The field the scripted cursor is typing into, drawn as focused without taking the visitor's focus.
+  const [typing, setTyping] = useState<"name" | "message" | null>(null);
   const [status, setStatus] = useState<Status>("idle");
   const [cursor, setCursor] = useState<{ at: Point; visible: boolean; pressed: boolean }>({
     at: { x: 380, y: 520 },
@@ -87,6 +105,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
   });
   const [count, setCount] = useState(START_COUNT);
   const [burst, setBurst] = useState(0);
+  const [flying, setFlying] = useState(false);
   const [flight, setFlight] = useState<Point>({ x: -120, y: 130 });
   const [pop, setPop] = useState(false);
   const originRef = useRef<HTMLSpanElement>(null);
@@ -130,15 +149,18 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         const to = countRef.current?.getBoundingClientRect();
         if (from && to) setFlight({ x: to.left + to.width / 2 - from.left, y: to.top + to.height / 2 - from.top });
         setStatus("done");
-        setBurst((b) => b + 1);
+        setCount((c) => c + amount);
+        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+          setBurst((b) => b + 1);
+          setFlying(true);
+          // The last coin leaves 240ms late and flies for 950ms.
+          timers.push(window.setTimeout(() => setFlying(false), 1300));
+          setPop(true);
+        }
         play("success");
         // The coins land in the badge.
         timers.push(window.setTimeout(() => play("coins"), 780));
       }, 900),
-      window.setTimeout(() => {
-        setCount((c) => c + amount);
-        setPop(true);
-      }, 1850),
       window.setTimeout(() => setPop(false), 2250),
     );
   }, []);
@@ -158,9 +180,20 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
       at(180, () => setCursor((c) => ({ ...c, pressed: false })));
     };
 
+    // Types `text` one letter at a time from `start`, and returns when the last letter lands.
+    const typeInto = (set: (v: string) => void, text: string, start: number, step: number) => {
+      for (let i = 1; i <= text.length; i++) at(start + i * step, () => set(text.slice(0, i)));
+      return start + text.length * step;
+    };
+
     const loop = (t0: number) => {
       at(t0, () => {
         setUnits(1);
+        setCustom(false);
+        setMethod("paypal");
+        setName("");
+        setMessage("");
+        setTyping(null);
         setStatus("idle");
         setCursor({ at: { x: card.offsetWidth - 30, y: card.offsetHeight + 10 }, visible: false, pressed: false });
       });
@@ -176,14 +209,29 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         setUnits(5);
         play("select");
       });
-      at(t0 + 3700, () => moveTo(target("[data-demo-pay]", 0.7)));
-      at(t0 + 4600, () => {
+      at(t0 + 3600, () => moveTo(target("[data-demo-name]", 0.3)));
+      at(t0 + 4350, () => {
+        press();
+        setTyping("name");
+      });
+      const named = typeInto(setName, "Sam", t0 + 4450, 110);
+      at(named + 250, () => moveTo(target("[data-demo-message]", 0.3)));
+      at(named + 1000, () => {
+        press();
+        setTyping("message");
+      });
+      const noted = typeInto(setMessage, "Thanks for building this!", named + 1100, 55);
+      at(noted + 300, () => {
+        setTyping(null);
+        moveTo(target("[data-demo-pay]", 0.7));
+      });
+      at(noted + 1150, () => {
         press();
         setStatus("pressing");
         play("press");
       });
-      at(t0 + 4800, () => pay(5, timers));
-      at(t0 + 7600, () => {
+      at(noted + 1350, () => pay(5, timers));
+      at(noted + 4150, () => {
         setCursor((c) => ({ ...c, visible: false }));
         setPlayedKey(playKey);
       });
@@ -197,6 +245,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
   const takeOver = () => {
     if (!manual) {
       setManual(true);
+      setTyping(null);
       setCursor((c) => ({ ...c, visible: false }));
       setStatus("idle");
     }
@@ -208,51 +257,101 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
   const busy = status === "processing";
 
   return (
-    <div className={`w-full max-w-[420px] ${className}`}>
+    <div className={`w-full max-w-[380px] ${className}`}>
       <div
         ref={cardRef}
         onPointerDown={takeOver}
-        className="relative rounded-2xl bg-white p-7 text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] max-[360px]:p-5 sm:p-8 md:rotate-[1.5deg]"
+        onFocusCapture={takeOver}
+        className="relative rounded-[18px] border border-line bg-white p-5 text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] max-[360px]:p-4"
       >
-        <div className="flex items-center justify-between">
-          <p className="eyebrow">Creator support page</p>
-          <span className="text-base font-bold tracking-[-0.06em]">BMT.</span>
-        </div>
-        <div className="mt-7 flex items-center gap-3.5">
+        <div className="flex items-center gap-3">
           {/* eslint-disable-next-line @next/next/no-img-element */}
           <img
             src="https://github.com/renanuya.png?size=96"
             alt=""
-            width={48}
-            height={48}
-            className="size-12 rounded-xl bg-lilac object-cover"
+            width={36}
+            height={36}
+            className="size-9 rounded-lg bg-lilac object-cover"
           />
-          <div>
-            <p className="font-display text-xl font-semibold tracking-[-0.035em]">renanuya</p>
-            <p className="text-xs text-muted">Open-source developer</p>
+          <div className="min-w-0">
+            <p className="text-balance font-display text-[17px] font-semibold leading-tight tracking-[-0.03em]">
+              Buy renanuya some AI tokens
+            </p>
+            <p className="mt-0.5 text-sm text-muted">${PRICE} per 1M AI tokens</p>
           </div>
         </div>
-        <div className="my-7 h-px bg-line" />
-        <p className="text-[17px] font-semibold tracking-[-0.02em]">Buy renanuya some AI tokens</p>
-        <p className="mt-3 text-xs text-muted">Choose a bundle</p>
-        <div className="mt-3">
-          <BundleOptions
-            value={units}
-            onChange={(u) => {
-              play("select");
-              setUnits(u);
-              setStatus("idle");
-            }}
+
+        <div role="group" aria-label="How many AI tokens" className="mt-4 grid grid-cols-4 gap-1.5">
+          {[1, 3, 5].map((n) => {
+            const active = !custom && units === n;
+            return (
+              <button
+                key={n}
+                type="button"
+                data-units={n}
+                disabled={busy}
+                aria-pressed={active}
+                onClick={() => {
+                  takeOver();
+                  play("select");
+                  setCustom(false);
+                  setUnits(n);
+                  setStatus("idle");
+                }}
+                className={tile(active)}
+              >
+                <span className="font-display text-base font-semibold leading-none tracking-[-0.04em] text-ink">{n}M</span>
+                <span className={`mt-1 text-[14px] font-medium leading-none ${active ? "text-iris" : "text-muted"}`}>${n * PRICE}</span>
+              </button>
+            );
+          })}
+          <button type="button" aria-pressed={custom} disabled={busy} onClick={() => { takeOver(); setCustom(true); setStatus("idle"); }} className={`${tile(custom)} text-sm font-semibold text-ink`}>Other</button>
+        </div>
+
+        {custom && (
+          <label className="mt-3 block text-sm font-medium">
+            Millions of AI tokens
+            <input type="number" min={1} max={1000} step={1} value={units || ""} disabled={busy} onChange={(event) => { setUnits(Number(event.target.value)); setStatus("idle"); }} className="field mt-2 w-full" />
+          </label>
+        )}
+        <div className="mt-3 space-y-2">
+          <input
+            data-demo-name
+            aria-label="Your name (optional)"
+            placeholder="Your name (optional)"
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            className={`field w-full py-2 ${typing === "name" ? "border-iris ring-4 ring-iris/15" : ""}`}
+            maxLength={80}
+          />
+          <input
+            data-demo-message
+            aria-label="Message (optional)"
+            placeholder="Say something nice (optional)"
+            value={message}
+            onChange={(e) => setMessage(e.target.value)}
+            className={`field w-full py-2 ${typing === "message" ? "border-iris ring-4 ring-iris/15" : ""}`}
+            maxLength={500}
           />
         </div>
-        <div className="relative mt-5">
+
+        <div role="group" aria-label="Demo payment method" className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-paper p-1">
+          {(["paypal", "usdc"] as const).map((option) => (
+            <button key={option} type="button" aria-pressed={method === option} disabled={busy} onClick={() => { takeOver(); setMethod(option); setStatus("idle"); }} className={`inline-flex items-center justify-center gap-2 rounded-full py-1.5 text-sm font-semibold ${method === option ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
+              <PaymentMark method={option} className="size-3.5" />
+              {option === "paypal" ? "PayPal" : "USDC"}
+            </button>
+          ))}
+        </div>
+
+        <div className="relative mt-3">
           <span ref={originRef} aria-hidden className="absolute left-1/2 top-1/2" />
-          {burst > 0 && (
+          {burst > 0 && flying && (
             <div key={burst} aria-hidden className="pointer-events-none absolute left-1/2 top-1/2 z-10">
               {FLY.map((f, i) => (
                 <span
                   key={i}
-                  className="absolute -ml-4 -mt-3.5 animate-token-fly opacity-0"
+                  className="absolute -ml-4 -mt-4 animate-token-fly opacity-0"
                   style={
                     {
                       "--jx": `${f.jx}px`,
@@ -263,7 +362,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
                     } as CSSProperties
                   }
                 >
-                  <TokenTile className="h-7 w-8 shadow-[0_8px_20px_-8px_rgba(91,108,242,0.7)]" />
+                  <TokenCoin className="size-8 drop-shadow-[0_6px_8px_rgba(91,108,242,0.35)]" />
                 </span>
               ))}
             </div>
@@ -272,22 +371,23 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
             type="button"
             data-demo-pay
             title="This is a demo"
-            disabled={busy}
+            disabled={busy || !Number.isInteger(units) || units < 1 || units > 1000}
             onClick={() => {
-              if (manual && !busy) {
+              if (!busy) {
+                takeOver();
+                manualTimers.current.forEach(clearTimeout);
+                manualTimers.current = [];
                 play("press");
                 pay(units, manualTimers.current);
               }
             }}
-            className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-4 text-sm font-semibold text-white transition duration-200 ${
+            className={`inline-flex w-full items-center justify-center gap-2 rounded-full px-6 py-3 text-[15px] font-semibold text-white transition duration-200 ${
               done ? "bg-ink" : "bg-iris hover:brightness-110"
             } ${status === "pressing" ? "scale-[0.97]" : ""} disabled:opacity-100`}
           >
             {done ? (
               <>
-                <svg viewBox="0 0 16 16" className="size-4" fill="none" aria-hidden>
-                  <path d="m3.5 8.5 3 3 6-7" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
+                <SolidGlyph name="check" className="size-4" />
                 {units}M AI tokens funded for renanuya
               </>
             ) : busy ? (
@@ -297,38 +397,33 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
               </>
             ) : (
               <>
-                Support with ${units * PRICE} <ArrowUpRight />
+                {method === "paypal" ? `Pay $${units * PRICE} with PayPal` : `Support with $${units * PRICE} USDC`} <SolidGlyph name="arrow-up-right" />
               </>
             )}
           </button>
         </div>
-        <p className="mt-3 text-center text-[11px] text-muted">
-          <span className="font-semibold text-ink">0% platform fee.</span> Paid straight to renanuya: card, PayPal or USDC.
+        <p className="mt-2.5 text-center text-[14px] leading-snug text-muted">
+          <SolidGlyph name="lock" className="mr-1 inline size-3.5 -translate-y-px align-middle text-ink" />
+          <span className="font-semibold text-ink">0% platform fee.</span> {method === "paypal" ? "Straight to renanuya’s PayPal." : "Straight to renanuya’s wallet."}
         </p>
+        <p className="mt-2 text-center text-sm text-muted">Interactive demo · No payment is made.</p>
+        <span role="status" className="sr-only">{done ? `${units}M AI tokens added in the demo.` : ""}</span>
         <Cursor at={cursor.at} visible={cursor.visible && !manual} pressed={cursor.pressed} />
       </div>
 
       {/* The README badge on the creator's repo, ticking up with every payment. */}
-      <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="mt-4 flex flex-wrap items-center gap-x-4 gap-y-2">
         <span
           className={`inline-flex shrink-0 items-center gap-2.5 whitespace-nowrap rounded-full bg-white py-1.5 pl-1.5 pr-4 text-ink shadow-[0_20px_40px_-20px_rgba(0,0,0,0.6)] transition-transform duration-300 ease-[cubic-bezier(0.34,1.56,0.64,1)] ${
             pop ? "scale-[1.06]" : ""
           }`}
         >
           <span className="grid size-7 place-items-center rounded-full bg-lilac">
-            <svg viewBox="0 0 16 16" fill="none" className="size-4" aria-hidden>
-              <path
-                d="M5.5 4.75 2.25 8l3.25 3.25M10.5 4.75 13.75 8l-3.25 3.25M9 3.25 7 12.75"
-                stroke="currentColor"
-                strokeWidth="1.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
+            <SolidGlyph name="code" className="size-4" />
           </span>
-          <span className="text-[13px] font-semibold tracking-[-0.01em]">Buy me AI tokens</span>
+          <span className="text-[14px] font-semibold tracking-[-0.01em]">Buy me AI tokens</span>
           <span className="h-4 w-px bg-line" />
-          <span ref={countRef} className="min-w-[3.2em] text-[13px] font-bold tabular-nums">{shownCount}M</span>
+          <span ref={countRef} className="min-w-[3.2em] text-[14px] font-bold tabular-nums">{shownCount}M</span>
         </span>
         <SoundToggle dark onEnable={replayWithSound} />
       </div>

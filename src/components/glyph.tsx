@@ -320,6 +320,15 @@ export type GlyphName = keyof typeof LINE;
 
 // Original filled marks for the public profile statistics, on the same 24px grid.
 const SOLID = {
+  "arrow-up-right": <path d="M6 3h15v15h-3V8.1L4.1 22 2 19.9 15.9 6H6V3Z" />,
+  plus: <path d="M10.5 3h3v7.5H21v3h-7.5V21h-3v-7.5H3v-3h7.5V3Z" />,
+  check: <path d="m3 11 3-3 5 5L19 3l3 3-11 15L3 11Z" />,
+  copy: <path d="M8 2h12a2 2 0 0 1 2 2v12h-3V5H8V2ZM4 7h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V9a2 2 0 0 1 2-2Z" />,
+  card: <path d="M4 3h16a2 2 0 0 1 2 2v2H2V5a2 2 0 0 1 2-2ZM2 10h20v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9Zm3 5v3h6v-3H5Z" fillRule="evenodd" />,
+  wallet: <path d="M4 3h15v3H5a1 1 0 0 0 0 2h15a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm12 11v3h3v-3h-3Z" fillRule="evenodd" />,
+  lock: <path d="M6 10V8a6 6 0 0 1 12 0v2h2a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2Zm3 0h6V8a3 3 0 0 0-6 0v2Z" fillRule="evenodd" />,
+  link: <path d="m14 3 1-1a5 5 0 0 1 7 7l-5 5a5 5 0 0 1-7 0l2-2a2 2 0 0 0 3 0l5-5a2 2 0 0 0-3-3l-1 1-2-2Zm-4 18-1 1a5 5 0 0 1-7-7l5-5a5 5 0 0 1 7 0l-2 2a2 2 0 0 0-3 0l-5 5a2 2 0 0 0 3 3l1-1 2 2Z" />,
+  code: <path d="m8 4 2 3-5 5 5 5-2 3-8-8 8-8Zm8 0 8 8-8 8-2-3 5-5-5-5 2-3Z" />,
   heart: LINE.heart,
   reply: <path d="M10 3 2 10l8 7v-5h3a6 6 0 0 1 6 6v3h3v-3a9 9 0 0 0-9-9h-3V3Z" />,
   pin: <path d="M7 2h10v3h-1v5l3 4v3h-6v4l-1 1-1-1v-4H5v-3l3-4V5H7Z" />,

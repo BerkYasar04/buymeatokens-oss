@@ -1,23 +1,18 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Fragment } from "react";
 import { CommunityCard } from "@/components/community-card";
 import { DemoSupportCard } from "@/components/demo-support-card";
-import { HowItWorks } from "@/components/how-it-works";
-import { MakersCollage } from "@/components/makers-collage";
-import { MostSupported } from "@/components/most-supported";
 import { Preloader } from "@/components/preloader";
 import { Reveal, RevealLines } from "@/components/reveal";
-import { ArrowUpRight, PlusIcon, TokenTile } from "@/components/icons";
+import { SolidGlyph } from "@/components/glyph";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { StartCta } from "@/components/start-cta";
+import { HomeHero } from "@/components/home-hero";
 import { listRecentCreators } from "@/lib/applications";
 import { accessCopy } from "@/lib/access-copy";
 import { categoryOf, getPost, type Post } from "@/lib/blog";
 import { DISCORD_URL, IDEAS_URL } from "@/lib/config";
 import { faqJsonLd, jsonLdScript, organizationJsonLd, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
-import { SignedInSwitch } from "@/components/signed-in-switch";
 
 const homeFaqs = (copy: ReturnType<typeof accessCopy>) => [
   {
@@ -25,7 +20,7 @@ const homeFaqs = (copy: ReturnType<typeof accessCopy>) => [
     a: `Continue with GitHub, pick a page name and add PayPal, USDC or Stripe. ${copy.offer} Signing in or receiving application approval alone does not earn lifetime free access.`,
   },
   {
-    q: "What exactly are supporters buying?",
+    q: "What exactly do supporters send?",
     a: "A thank-you measured in AI tokens. Supporters choose a bundle or a custom amount and contribute through the creator's available payment methods. The creator receives money to spend on their tools; buymeatokens does not issue AI provider credits.",
   },
   {
@@ -54,7 +49,7 @@ const homeFaqs = (copy: ReturnType<typeof accessCopy>) => [
   },
   {
     q: "Can I put it in my README?",
-    a: "Yes. Every page comes with a badge that shows a live count of the tokens your community has bought you. Paste one line of Markdown and you're done.",
+    a: "Yes. Every page comes with a badge that shows a live count of the AI tokens your supporters have sent you. Paste one line of Markdown and you're done.",
   },
 ];
 
@@ -75,67 +70,17 @@ export default async function Home() {
   return (
     <>
       <Preloader />
-      <SiteHeader />
-      <main>
+      <SiteHeader surface="white" />
+      {/* The home page is white from the hero to the footer. */}
+      <main className="bg-white">
         <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdScript(jsonLd) }} />
-        <section className="wrap pt-12 md:pt-24">
-          <RevealLines
-            as="h1"
-            afterLoad
-            delay={120}
-            stagger={140}
-            className="display text-[clamp(1.75rem,8vw,8rem)]"
-            lines={[
-              "Coffee is nice.",
-              <Fragment key="ship">
-                <TokenTile className="mr-[0.14em] h-[0.8em] w-[1em] -translate-y-[0.06em]" />
-                AI tokens ship code.
-              </Fragment>,
-            ]}
-          />
-          <Reveal afterLoad delay={350} className="mt-6 max-w-2xl text-base leading-relaxed text-muted md:text-xl">
-            Help developers cover the AI tokens that power their coding tools. Your support funds their next build.
-          </Reveal>
-          <Reveal afterLoad delay={450} className="pb-20 pt-10 md:pb-32 md:pt-16">
-            <div id="early-access" className="scroll-mt-6 rounded-[18px] bg-lilac p-6 max-[360px]:p-5 sm:p-8 md:p-12 lg:p-14">
-              <p className="eyebrow flex items-baseline gap-2 text-ink/60">
-                <span className="size-1.5 rounded-full bg-iris" />
-                <SignedInSwitch signedOut={copy.label} signedIn="You're signed in" />
-              </p>
-              {/* The form starts on the headline's line, not the eyebrow's. */}
-              <div className="mt-5 grid grid-cols-1 gap-8 lg:grid-cols-[minmax(260px,1fr)_minmax(0,540px)] lg:items-start lg:gap-14">
-                <SignedInSwitch
-                  signedOut={
-                    <div>
-                      <p className="display text-[clamp(1.75rem,3vw,2.5rem)]">Your page, in a minute.</p>
-                      <p className="mt-4 max-w-md text-base leading-relaxed text-ink/70 md:text-lg">
-                        Sign in with GitHub, pick a name, add PayPal, USDC or Stripe. People buy you AI tokens and the
-                        money goes straight to you.
-                      </p>
-                    </div>
-                  }
-                  signedIn={
-                    <div>
-                      <p className="display text-[clamp(1.75rem,3vw,2.5rem)]">Welcome back.</p>
-                      <p className="mt-4 max-w-md text-base leading-relaxed text-ink/70 md:text-lg">
-                        Edit your page, share it, put the badge in your README and see every token your users buy
-                        you.
-                      </p>
-                    </div>
-                  }
-                />
-                <StartCta livePageHref="/renanuya" creators={creators} />
-              </div>
-            </div>
-          </Reveal>
-        </section>
+        <HomeHero creators={creators} />
 
-        <section className="wrap">
-          <div className="flex items-center justify-between gap-6 border-t border-line pb-8 pt-6">
-            <p className="eyebrow text-ink">01 / See it in action</p>
-            <p className="eyebrow hidden md:block">A better way to back what you love</p>
+        <section className="wrap flex min-h-svh flex-col justify-center py-12 md:py-16">
+          <div className="mb-8 md:mb-12">
+            <RevealLines className="display text-[clamp(2.5rem,5vw,4.5rem)]" lines={["See it in action."]} />
           </div>
-          <div className="relative overflow-hidden rounded-[18px] bg-night px-6 py-14 text-white max-[360px]:px-4 sm:px-12 md:px-20 md:py-24">
+          <div className="relative overflow-hidden rounded-[18px] bg-night px-6 py-12 text-white max-[360px]:px-4 sm:px-12 md:px-20 md:py-16">
             <div
               aria-hidden
               className="pointer-events-none absolute -bottom-72 -left-52 size-[560px] rounded-full border border-white/[0.06]"
@@ -170,116 +115,91 @@ export default async function Home() {
                 </Reveal>
               </div>
               <div className="relative flex items-center md:justify-center">
-                <p className="eyebrow absolute -top-12 right-0 hidden text-white/35 lg:block">Live style demo / 001</p>
                 <DemoSupportCard />
               </div>
             </div>
           </div>
         </section>
 
-        <section id="how" className="wrap scroll-mt-6 py-28 md:py-40">
-          <div className="border-t border-line pt-6">
-            <p className="eyebrow text-ink">02 / How it works</p>
-            <RevealLines
-              className="display mt-8 text-[clamp(2.5rem,5.5vw,5rem)]"
-              lines={[
-                <Fragment key="steps">
-                  Three steps. <span className="text-iris">0% platform cut.</span>
-                </Fragment>,
-              ]}
-            />
-          </div>
-          <HowItWorks />
-          <p className="mt-6 text-sm text-muted">Payment provider and network fees may apply.</p>
-        </section>
-
-        <MostSupported />
-
-        <section id="makers" className="flex min-h-dvh scroll-mt-0 items-center overflow-hidden bg-lilac">
-          <div className="wrap grid grid-cols-1 items-center gap-12 py-20 md:py-24 lg:grid-cols-2 lg:gap-16">
-            <div>
-              <p className="eyebrow text-ink">Built for makers, by makers</p>
-              <RevealLines
-                className="display mt-8 text-[clamp(3.25rem,7.5vw,7.5rem)]"
-                lines={[
-                  <span key="less" className="text-ink/35">
-                    Less asking.
-                  </span>,
-                  "More making.",
-                ]}
-              />
-              <Reveal delay={250}>
-                <p className="mt-6 max-w-md text-lg leading-relaxed text-ink/75">
-                  Your users already love what you build. Give them one click to cover the AI tokens behind it.
-                </p>
-              </Reveal>
-              <Reveal delay={400} className="mt-9 max-w-[540px]">
-                <StartCta livePageHref="/renanuya" />
-              </Reveal>
-            </div>
-            <Reveal delay={200}>
-              <MakersCollage />
-            </Reveal>
-          </div>
-        </section>
-
-        <section
-          id="faq"
-          className="wrap grid scroll-mt-6 grid-cols-1 py-28 md:py-44 lg:grid-cols-[minmax(0,5fr)_minmax(0,7fr)] lg:gap-16"
-        >
-          <div className="max-w-2xl lg:sticky lg:top-12 lg:self-start">
-            <RevealLines className="display text-[clamp(2.75rem,5vw,4.5rem)]" lines={["The little", "details."]} />
-            <Reveal delay={250}>
-              <p className="mt-6 max-w-md text-[15px] leading-relaxed text-muted md:text-base">
-                Everything you need to know before putting your link out into the world.{" "}
-                <Link href="/about" className="text-ink underline underline-offset-4">About &amp; transparency</Link>.
+        {/* Questions: the title with where to ask beside it, then the questions in two columns. One answer is open at a
+            time (details sharing a name close each other). */}
+        <section id="faq" className="wrap flex min-h-svh scroll-mt-0 flex-col justify-center py-16 md:py-24">
+          <div>
+            <RevealLines className="display text-[clamp(2.25rem,9vw,2.75rem)] md:text-[clamp(2.5rem,5vw,4.5rem)]" lines={["Questions & answers"]} />
+            <Reveal delay={150}>
+              <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted md:text-base">
+                Everything you need to know before putting your link out into the world.
               </p>
             </Reveal>
           </div>
-          <div className="mt-14 border-b border-line md:mt-24 lg:mt-0">
-            {faqs.map((faq) => (
-              <details key={faq.q} className="group border-t border-line">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-7 text-lg font-semibold tracking-[-0.02em] md:py-8 md:text-xl [&::-webkit-details-marker]:hidden">
-                  {faq.q}
-                  <PlusIcon className="size-4 shrink-0 transition-transform group-open:rotate-45" />
-                </summary>
-                <p className="-mt-2 max-w-2xl pb-8 leading-relaxed text-muted">{faq.a}</p>
-              </details>
+          <Reveal delay={150} className="mt-8 grid grid-cols-1 gap-x-12 md:mt-14 md:grid-cols-2 md:items-start">
+            {[faqs.slice(0, Math.ceil(faqs.length / 2)), faqs.slice(Math.ceil(faqs.length / 2))].map((column, c) => (
+              <div key={c} className={c === 0 ? "border-line md:border-b" : "border-b border-line"}>
+                {column.map((faq) => (
+                  <details key={faq.q} name="home-faq" className="faq-item group border-t border-line">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink transition-colors hover:text-iris focus-visible:text-iris focus-visible:outline-none md:py-[18px] md:text-[16px] [&::-webkit-details-marker]:hidden">
+                      {faq.q}
+                      <SolidGlyph name="plus" className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-45 group-open:text-ink" />
+                    </summary>
+                    <p className="pb-5 text-[15px] leading-relaxed text-muted">{faq.a}</p>
+                  </details>
+                ))}
+                {c === 1 && (
+                  <details name="home-faq" className="faq-item group border-t border-line">
+                    <summary className="flex cursor-pointer list-none items-center justify-between gap-6 py-3.5 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-ink transition-colors hover:text-iris focus-visible:text-iris focus-visible:outline-none md:py-[18px] md:text-[16px] [&::-webkit-details-marker]:hidden">
+                      I have more questions. Where can I ask?
+                      <SolidGlyph name="plus" className="size-4 shrink-0 text-muted transition-transform duration-200 group-open:rotate-45 group-open:text-ink" />
+                    </summary>
+                    <p className="pb-5 text-[15px] leading-relaxed text-muted">
+                      Read{" "}
+                      <Link href="/about" className="font-medium text-ink underline underline-offset-4">
+                        About &amp; transparency
+                      </Link>{" "}
+                      for how buymeatokens works and where payments go, or{" "}
+                      <a href={DISCORD_URL} target="_blank" rel="noreferrer" className="font-medium text-ink underline underline-offset-4">
+                        ask the community on Discord
+                      </a>
+                      .
+                    </p>
+                  </details>
+                )}
+              </div>
             ))}
-          </div>
+          </Reveal>
         </section>
 
+        {/* The blog and the community card, on the same white as the questions above; the posts are paper cards so
+            they still stand out, and the community card sits right under them. */}
+        <div className="min-h-[calc(100svh+4rem)] pb-16 pt-16 md:min-h-[calc(100svh+6rem)] md:pt-24">
         {guides.length > 0 && (
-          <section id="guides" className="wrap scroll-mt-6 pb-28 md:pb-44">
-            <div className="flex flex-col gap-6 border-t border-line pt-6 md:flex-row md:items-end md:justify-between">
-              <div>
-                <p className="eyebrow text-ink">From the blog</p>
-                <RevealLines className="display mt-8 text-[clamp(2.5rem,5vw,4.5rem)]" lines={["Fewer tokens.", "Same work."]} />
-              </div>
-              <Link href="/blog" className="link-arrow self-start md:self-end">
-                All guides <ArrowUpRight className="size-3" />
-              </Link>
-            </div>
-            <ul className="mt-12 grid grid-cols-1 gap-4 md:mt-16 md:grid-cols-3">
+          <section id="guides" className="wrap scroll-mt-6">
+            <RevealLines className="display text-[clamp(2.5rem,5vw,4.5rem)]" lines={["Fewer tokens.", "Same work."]} />
+            {/* Three columns from md; on phones the posts are a swipe row, so the section still fits one screen. */}
+            <ul className="-mx-6 mt-8 flex snap-x snap-mandatory scroll-px-6 gap-3 overflow-x-auto px-6 pb-1 [scrollbar-width:none] sm:-mx-10 sm:scroll-px-10 sm:px-10 md:mx-0 md:mt-10 md:grid md:grid-cols-3 md:gap-4 md:overflow-visible md:px-0 md:pb-0 [&::-webkit-scrollbar]:hidden">
               {guides.map((post, index) => (
-                <li key={post.slug} className="min-w-0">
+                <li key={post.slug} className="w-[84%] min-w-0 shrink-0 snap-start sm:w-[60%] md:w-auto">
                   <Reveal delay={index * 120} className="h-full">
-                    <Link href={`/blog/${post.slug}`} className="card group flex h-full flex-col p-6 transition hover:border-ink/25 sm:p-8">
+                    <Link href={`/blog/${post.slug}`} className="card group flex h-full flex-col bg-paper p-6 transition hover:border-ink/25 sm:p-7">
                       <p className="eyebrow">{categoryOf(post).name}</p>
                       <h3 className="mt-4 font-display text-2xl font-semibold leading-snug tracking-[-0.03em] group-hover:underline group-hover:decoration-1 group-hover:underline-offset-4">
                         {post.title}
                       </h3>
                       <p className="mt-4 flex-1 text-sm leading-relaxed text-muted">{post.description}</p>
-                      <p className="mt-6 text-xs font-medium text-muted">{post.readingMinutes} min read</p>
+                      <p className="mt-5 text-xs font-medium text-muted">{post.readingMinutes} min read</p>
                     </Link>
                   </Reveal>
                 </li>
               ))}
             </ul>
+            <div className="mt-4 flex justify-end">
+              <Link href="/blog" className="link-arrow">
+                All guides <SolidGlyph name="arrow-up-right" className="size-3" />
+              </Link>
+            </div>
           </section>
         )}
 
-        <section id="community" className="wrap scroll-mt-6 pb-28 md:pb-44">
+        <section id="community" className="wrap mt-8 scroll-mt-6">
           <Reveal>
             <CommunityCard
               eyebrow="Community"
@@ -292,6 +212,7 @@ export default async function Home() {
             />
           </Reveal>
         </section>
+        </div>
       </main>
       <SiteFooter />
     </>

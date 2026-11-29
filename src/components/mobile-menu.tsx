@@ -5,7 +5,7 @@ import { MenuIcon } from "./icons";
 
 /**
  * The phone menu. A <details>, so it opens without JavaScript. With it, it also closes after a tap on a link
- * (links like /#how stay on the same page, so nothing else would close it), a tap outside and Escape.
+ * (links like /#faq stay on the same page, so nothing else would close it), a tap outside and Escape.
  */
 export function MobileMenu({ links }: { links: { href: string; label: string }[] }) {
   const menu = useRef<HTMLDetailsElement>(null);

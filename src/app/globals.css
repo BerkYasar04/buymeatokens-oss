@@ -39,9 +39,12 @@
       opacity: 1;
       animation-timing-function: cubic-bezier(0.55, 0, 0.75, 0.4);
     }
+    94% {
+      opacity: 1;
+    }
     100% {
       transform: translate(var(--dx, 0px), var(--dy, 0px)) scale(0.35) rotate(0deg);
-      opacity: 0.25;
+      opacity: 0;
     }
   }
 }
@@ -282,7 +285,7 @@ html[data-auth="in"] .auth-in { display: contents; }
   z-index: 100;
   display: grid;
   place-items: center;
-  background: var(--color-paper);
+  background: #ffffff;
   transition: transform 0.8s cubic-bezier(0.76, 0, 0.24, 1);
   /* Without JavaScript nothing would lift it, so it hides itself after a few seconds. */
   animation: preloader-fallback 0s linear 4s forwards;
@@ -680,4 +683,70 @@ html[data-auth="in"] .auth-in { display: contents; }
   .legal-table { overflow: visible; border-color: #999; border-radius: 0; }
   .legal-table th { background: #eee; }
   .legal-table :is(tr) { break-inside: avoid; }
+}
+
+/* Homepage hero (src/components/home-hero.tsx): product pieces in the corners. They rise in with the headline, not after
+   it, and drift a few pixels with the pointer (--mx/--my from hero-depth.tsx), the nearer ones more. */
+.hero-piece {
+  translate: calc(var(--mx, 0) * var(--depth, 1) * -14px) calc(var(--my, 0) * var(--depth, 1) * -10px);
+  transition: translate 0.7s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+.hero-piece-card {
+  rotate: var(--r, 0deg);
+}
+.js:not(.bmt-ready) .hero-piece-card {
+  opacity: 0;
+}
+.bmt-ready .hero-piece-card {
+  animation: hero-piece-in 1s cubic-bezier(0.2, 0.75, 0.15, 1) var(--sd, 200ms) backwards;
+}
+@keyframes hero-piece-in {
+  from {
+    opacity: 0;
+    translate: 0 28px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-piece {
+    transition: none;
+  }
+  .js:not(.bmt-ready) .hero-piece-card {
+    opacity: 1;
+  }
+  .bmt-ready .hero-piece-card {
+    animation: none;
+  }
+}
+
+/* Home FAQ (src/app/page.tsx): an answer opens and closes smoothly instead of jumping. Browsers that can animate the
+   details content to its own height do; the others still fade the answer in. */
+.faq-item {
+  interpolate-size: allow-keywords;
+}
+.faq-item::details-content {
+  block-size: 0;
+  overflow: clip;
+  transition:
+    block-size 0.35s cubic-bezier(0.2, 0.7, 0.2, 1),
+    content-visibility 0.35s allow-discrete;
+}
+.faq-item[open]::details-content {
+  block-size: auto;
+}
+@keyframes faq-answer {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+}
+.faq-item[open] > p {
+  animation: faq-answer 0.4s cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .faq-item::details-content {
+    transition: none;
+  }
+  .faq-item[open] > p {
+    animation: none;
+  }
 }

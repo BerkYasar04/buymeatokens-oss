@@ -37,7 +37,7 @@ export const metadata: Metadata = {
   openGraph: {
     type: "website",
     siteName: "buymeatokens",
-    title: "buymeatokens: Coffee is nice. AI tokens ship code.",
+    title: "buymeatokens: You ship the code. They cover the AI tokens.",
     description: "Your users buy you AI tokens. Money goes straight to you, 0% platform fee.",
   },
   twitter: { card: "summary_large_image" },
@@ -45,7 +45,12 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
-    <html lang="en" className={`${inter.variable} ${interTight.variable} ${mono.variable}`} suppressHydrationWarning>
+    <html
+      lang="en"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${interTight.variable} ${mono.variable}`}
+      suppressHydrationWarning
+    >
       <head>
         {/* Lets animations hide content before it reveals, only when JavaScript is running. */}
         <InlineScript html="document.documentElement.classList.add('js')" />

@@ -159,8 +159,8 @@ export default async function BlogPostPage({ params }: Props) {
                       </Link>
                     }
                   />
-                  <Link href="/#how" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50">
-                    How it works
+                  <Link href="/#faq" className="inline-flex items-center gap-2 rounded-full border border-white/20 px-5 py-3 text-sm font-semibold text-white transition hover:border-white/50">
+                    Questions & answers
                   </Link>
                 </div>
               </aside>
