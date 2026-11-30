@@ -137,6 +137,10 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Changed
 
+- **New pages start on the leaderboard and in the project directory.** Both are turned on when a creator
+  claims their page during onboarding, and each can be turned off on its own. Pages that already exist keep their
+  choice, and the usual rules (a payment method, a description, live mode) still decide who shows
+  ([#133](https://github.com/Renanuya/buymeatokens-oss/issues/133)).
 - Creator profile sections now have clear 24px / 28px headings. Replaced the tiny all-caps labels across
   the site and emails with readable sentence-case text; a typography policy check prevents their return in CI.
 - Creator profiles align badges below their statistics, justify the full-width bio, and use matching filled
