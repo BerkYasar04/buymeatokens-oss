@@ -137,6 +137,10 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Changed
 
+- **Discord notifications are cards.** Support and the test message are posted as one Components V2 card: a title,
+  numbered supporters with their message and payment time, a divider, a line of details and a *View page* button.
+  Missing details are left out rather than failing the message, and if Discord refuses a card the old plain message is
+  sent instead ([#142](https://github.com/Renanuya/buymeatokens-oss/issues/142)).
 - Creator profile sections now have clear 24px / 28px headings. Replaced the tiny all-caps labels across
   the site and emails with readable sentence-case text; a typography policy check prevents their return in CI.
 - Creator profiles align badges below their statistics, justify the full-width bio, and use matching filled

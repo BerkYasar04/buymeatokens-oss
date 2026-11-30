@@ -10,17 +10,22 @@
 //   a webhook post has no idempotency key, so a retry can post twice in someone's community, while a missed message
 //   costs little and the dashboard still lists the payment.
 // - Supporters' words are untrusted text going to a stranger's community: see discordPayload in discord.ts.
+// - Messages go out as a card (discordCard). If Discord refuses the card with a 400, nothing was posted, so the plain
+//   message is sent once instead and the refusal is recorded: a layout problem must never cost a notification.
 
 import { decrypt, encrypt } from "./crypto";
 import { appUrl } from "./config";
 import { num, query, str } from "./db";
 import {
+  discordCard,
   discordPayload,
+  discordTestCard,
   discordTestPayload,
   parseDiscordWebhook,
   postToDiscord,
   verifyDiscordWebhook,
   type DiscordItem,
+  type DiscordOutcome,
 } from "./discord";
 import { liveEmailEnabled } from "./email";
 import { recordOpsEvent } from "./ops";
@@ -38,6 +43,14 @@ const CREATORS_PER_TICK = 5;
 const BUDGET_MS = 15_000;
 
 export type DiscordResult = "sent" | "skipped" | "failed" | "unknown" | "disabled" | "none";
+
+/** Posts the card, or the plain message once if Discord refuses the card (400: it posted nothing). */
+async function postNotice(creatorId: string, url: string, card: unknown, plain: unknown): Promise<DiscordOutcome> {
+  const outcome = await postToDiscord(url, card, { components: true });
+  if (outcome.status !== "rejected" || outcome.code !== 400) return outcome;
+  await recordOpsEvent("[discord] card refused, sent as plain text", [creatorId]);
+  return postToDiscord(url, plain);
+}
 
 /** Creators with payments waiting whose last message is older than BATCH_MS. */
 async function dueCreators(now: number, limit: number): Promise<string[]> {
@@ -92,7 +105,7 @@ export async function sendDiscordMessage(creatorId: string, now = Date.now()): P
   const [creatorRs, itemsRs] = await Promise.all([
     query("SELECT discord_webhook_enc, username FROM users WHERE id = ?", [creatorId]),
     query(
-      `SELECT supporter_name, message, units, stripe_mode FROM donations
+      `SELECT supporter_name, message, units, stripe_mode, paid_at FROM donations
        WHERE id IN (${marks}) AND status = 'paid' ORDER BY paid_at ASC`,
       ids,
     ),
@@ -113,10 +126,12 @@ export async function sendDiscordMessage(creatorId: string, now = Date.now()): P
     message: str(r.message) ?? "",
     units: num(r.units) ?? 0,
     test: str(r.stripe_mode) === "test",
+    paidAt: num(r.paid_at),
   }));
   // The channel is the creator's community: link the public page, not the creator's own dashboard.
   const username = str(creatorRs.rows[0]?.username);
-  const outcome = await postToDiscord(url, discordPayload(items, username ? `${appUrl()}/${username}` : appUrl()));
+  const pageUrl = username ? `${appUrl()}/${username}` : appUrl();
+  const outcome = await postNotice(creatorId, url, discordCard(items, pageUrl), discordPayload(items, pageUrl));
 
   if (outcome.status === "sent") {
     await finish("sent");
@@ -212,7 +227,8 @@ export async function sendDiscordTest(userId: string, now = Date.now()): Promise
   if (!encrypted) return "not_connected";
   if (!(await takeWebhookCheck(userId, now))) return "limited";
   const username = str(rs.rows[0]?.username);
-  const outcome = await postToDiscord(decrypt(encrypted), discordTestPayload(username ? `${appUrl()}/${username}` : appUrl()));
+  const pageUrl = username ? `${appUrl()}/${username}` : appUrl();
+  const outcome = await postNotice(userId, decrypt(encrypted), discordTestCard(pageUrl, now), discordTestPayload(pageUrl));
   if (outcome.status === "sent" || outcome.status === "gone" || outcome.status === "rate_limited") return outcome.status;
   return "unreachable";
 }

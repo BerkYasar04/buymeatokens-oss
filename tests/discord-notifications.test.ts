@@ -25,7 +25,7 @@ vi.mock("../src/lib/email", () => ({
 import { deleteAccount } from "../src/lib/account-deletion";
 import { decrypt, encrypt } from "../src/lib/crypto";
 import { SCHEMA, query } from "../src/lib/db";
-import { discordPayload, discordText, parseDiscordWebhook, storedDiscordHint } from "../src/lib/discord";
+import { IS_COMPONENTS_V2, discordCard, discordPayload, discordText, parseDiscordWebhook, storedDiscordHint } from "../src/lib/discord";
 import {
   connectDiscordWebhook,
   processDiscordNotifications,
@@ -72,6 +72,16 @@ async function rows() {
   return r as { donation_id: string; status: string; attempt_count: number; retry_at: number | null }[];
 }
 const sentBody = (call = 0) => JSON.parse(String(fetchMock.mock.calls[call][1].body)) as { content: string; allowed_mentions: { parse: string[] }; flags: number };
+
+type Part = { type: number; content?: string; divider?: boolean; components?: { type: number; style: number; label: string; url: string }[] };
+type Card = { components: { type: number; accent_color: number; components: Part[] }[]; allowed_mentions: { parse: string[] }; flags: number; content?: string };
+const CARD_URL = `${URL_OK}?with_components=true`;
+/** The children of the card's one container. */
+const parts = (card: Card) => card.components[0].components;
+const textOf = (card: Card) => parts(card).filter((p) => p.type === 10).map((p) => p.content).join("\n");
+const sentCard = (call = 0) => sentBody(call) as unknown as Card;
+/** All the text a posted card shows. */
+const cardText = (call = 0) => textOf(sentCard(call));
 
 describe("webhook URL allow-list", () => {
   const good = [
@@ -170,6 +180,42 @@ describe("message text", () => {
   });
 });
 
+describe("Discord card", () => {
+  const item = { supporterName: "Grace", message: "Love it", units: 3, test: false, paidAt: T };
+
+  it("is one container: title, divider, supporters, divider, details, then the page button", () => {
+    const card = discordCard([item, { ...item, supporterName: "Ada", units: 2, message: "" }], "https://buymeatokens.com/ada") as unknown as Card;
+    expect(card.components).toHaveLength(1);
+    expect(card.components[0]).toMatchObject({ type: 17, accent_color: 0x5b6cf2 });
+    expect(parts(card).map((p) => p.type)).toEqual([10, 14, 10, 10, 14, 10, 1]);
+    expect(parts(card)[0].content).toBe("## New support on buymeatokens");
+    expect(parts(card)[2].content).toBe(`**1. Grace** bought 3M AI tokens\n> Love it\n-# <t:${T / 1000}:f>`);
+    expect(parts(card)[3].content).toBe(`**2. Ada** bought 2M AI tokens\n-# <t:${T / 1000}:f>`);
+    expect(parts(card)[5].content).toBe("-# 2 supporters · 5M AI tokens in total");
+    expect(parts(card)[6].components).toEqual([{ type: 2, style: 5, label: "View page", url: "https://buymeatokens.com/ada" }]);
+  });
+
+  it("leaves out what is missing instead of failing", () => {
+    const card = discordCard([{ ...item, message: "", paidAt: null }], "not a url") as unknown as Card;
+    expect(parts(card).some((p) => p.type === 1)).toBe(false);
+    expect(parts(card)[2].content).toBe("**1. Grace** bought 3M AI tokens");
+    const long = discordCard([item], `https://buymeatokens.com/${"a".repeat(600)}`) as unknown as Card;
+    expect(parts(long).some((p) => p.type === 1)).toBe(false);
+    const odd = discordCard([item], "javascript:alert(1)") as unknown as Card;
+    expect(parts(odd).some((p) => p.type === 1)).toBe(false);
+  });
+
+  it("keeps even the worst-case batch within Discord's limits", () => {
+    const worst = { supporterName: "*".repeat(100), message: "*".repeat(5000), units: 1000, test: true, paidAt: T };
+    const card = discordCard(Array.from({ length: 30 }, () => worst), "https://buymeatokens.com/ada") as unknown as Card;
+    expect(textOf(card).length).toBeLessThanOrEqual(4000);
+    const count = 1 + parts(card).reduce((n, p) => n + 1 + (p.components?.length ?? 0), 0);
+    expect(count).toBeLessThanOrEqual(40);
+    expect(textOf(card)).toContain("…and 25 more");
+    expect(textOf(card)).toContain("-# 30 supporters · 30B AI tokens in total");
+  });
+});
+
 describe("Discord notifications", () => {
   beforeAll(async () => {
     mocks.db = new PGlite();
@@ -199,18 +245,21 @@ describe("Discord notifications", () => {
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const [url, init] = fetchMock.mock.calls[0];
-    expect(url).toBe(URL_OK);
+    expect(url).toBe(CARD_URL);
     expect(init).toMatchObject({ method: "POST", redirect: "manual" });
     expect(init.signal).toBeInstanceOf(AbortSignal);
-    const body = sentBody();
+    const body = sentCard();
     expect(body.allowed_mentions).toEqual({ parse: [] });
-    expect(body.flags).toBe(4);
-    expect(body.content).toContain("**Grace** bought 3M AI tokens");
-    expect(body.content).toContain("> Love the CLI!");
-    expect(body.content).not.toMatch(/\$|1234|cents|USD/i);
+    expect(body.flags).toBe(IS_COMPONENTS_V2 | 4);
+    expect(body.content).toBeUndefined();
+    expect(cardText()).toContain("**1. Grace** bought 3M AI tokens");
+    expect(cardText()).toContain("> Love the CLI!");
+    expect(cardText()).toContain(`<t:${Math.floor(at / 1000)}:f>`);
+    expect(cardText()).not.toMatch(/\$|1234|cents|USD/i);
     // The link is the creator's public page, not their dashboard: the channel is their community.
-    expect(body.content).toMatch(/<https?:\/\/[^>]+\/maker>$/);
-    expect(body.content).not.toContain("/dashboard");
+    const button = parts(body).find((p) => p.type === 1)!.components![0];
+    expect(button).toMatchObject({ type: 2, style: 5, label: "View page" });
+    expect(button.url).toMatch(/^https?:\/\/[^/]+\/maker$/);
     expect(await rows()).toEqual([{ donation_id: id, status: "sent", attempt_count: 1, retry_at: null }]);
 
     const { rows: u } = await query("SELECT discord_webhook_enc FROM users WHERE id = 'maker'");
@@ -218,6 +267,40 @@ describe("Discord notifications", () => {
     expect(stored).not.toContain("discord.com");
     expect(stored).not.toContain(TOKEN);
     expect(decrypt(stored)).toBe(URL_OK);
+  });
+
+  it("sends the plain message once when Discord refuses the card, and records it", async () => {
+    const id = await paid({ at: T + MIN, name: "Grace" });
+    fetchMock.mockImplementationOnce(async () => status(400, { code: 50035 }));
+    expect(await processDiscordNotifications(T + 2 * MIN)).toMatchObject({ sent: 1 });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toBe(CARD_URL);
+    expect(fetchMock.mock.calls[1][0]).toBe(URL_OK);
+    expect(sentBody(1).content).toContain("**Grace** bought 3M AI tokens");
+    expect(sentBody(1).flags).toBe(4);
+    expect(await rows()).toEqual([{ donation_id: id, status: "sent", attempt_count: 1, retry_at: null }]);
+    const { rows: ops } = await query("SELECT tag FROM ops_events");
+    expect(ops.map((r) => r.tag)).toContain("[discord] card refused, sent as plain text");
+  });
+
+  it("falls back on nothing but a 400: a 429 or a 5xx is never posted twice", async () => {
+    await paid({ at: T + MIN });
+    fetchMock.mockImplementationOnce(async () => status(429, { retry_after: 1 }));
+    await processDiscordNotifications(T + 2 * MIN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await query("DELETE FROM discord_notifications");
+    fetchMock.mockClear();
+    fetchMock.mockImplementationOnce(async () => status(502));
+    expect(await sendDiscordMessage("maker", T + 3 * MIN)).toBe("unknown");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("marks the payments failed, with no retry, when the card and the plain message are both refused", async () => {
+    const id = await paid({ at: T + MIN });
+    fetchMock.mockImplementation(async () => status(400));
+    expect(await sendDiscordMessage("maker", T + 2 * MIN)).toBe("failed");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(await rows()).toEqual([{ donation_id: id, status: "failed", attempt_count: 1, retry_at: null }]);
   });
 
   it("can't post a payment twice when two workers overlap", async () => {
@@ -349,8 +432,8 @@ describe("Discord notifications", () => {
 
     await processDiscordNotifications(at + MIN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    const content = sentBody().content;
-    expect(content.match(/^• /gm)).toHaveLength(5);
+    const content = cardText();
+    expect(content.match(/^\*\*\d\. /gm)).toHaveLength(5);
     expect(content).toContain("…and 2 more");
     expect(content).toContain("Person0");
     expect(content).not.toContain("Person5");
@@ -360,13 +443,13 @@ describe("Discord notifications", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await processDiscordNotifications(at + 12 * MIN);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(sentBody(1).content).toContain("**Late** bought");
+    expect(cardText(1)).toContain("**1. Late** bought");
   });
 
   it("shows an anonymous supporter as Someone, like the page", async () => {
     await paid({ at: T + MIN, name: "   " });
     await processDiscordNotifications(T + 2 * MIN);
-    expect(sentBody().content).toContain("**Someone** bought 3M AI tokens");
+    expect(cardText()).toContain("**1. Someone** bought 3M AI tokens");
   });
 
   it("follows the public page: a test payment only posts, labelled, while the creator is in test mode", async () => {
@@ -375,7 +458,7 @@ describe("Discord notifications", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await query("UPDATE users SET stripe_mode = 'test' WHERE id = 'maker'");
     await processDiscordNotifications(T + 3 * MIN);
-    expect(sentBody().content).toContain("**Tester** bought 3M AI tokens (test)");
+    expect(cardText()).toContain("**1. Tester** bought 3M AI tokens\n-# Test payment · <t:");
   });
 
   it("makes hostile names and messages inert and keeps the whole payload short", async () => {
@@ -388,10 +471,11 @@ describe("Discord notifications", () => {
       });
     }
     await processDiscordNotifications(at + MIN);
-    const body = sentBody();
+    const body = sentCard();
     expect(body.allowed_mentions).toEqual({ parse: [] });
-    expect(body.content.length).toBeLessThanOrEqual(2000);
-    const supporterText = body.content.split("\n").filter((l) => l.startsWith("•") || l.startsWith(">")).join("\n");
+    expect(textOf(body).length).toBeLessThanOrEqual(4000);
+    const supporterText = textOf(body).split("\n").filter((l) => /^\*\*\d\. /.test(l) || l.startsWith(">")).join("\n");
+    expect(supporterText).not.toBe("");
     expect(supporterText).not.toMatch(/@everyone|@here|<[@#:]|\]\(|evil\.com|discord\.gg/);
     expect(supporterText).not.toContain(String.fromCharCode(0x202e));
   });
@@ -400,7 +484,7 @@ describe("Discord notifications", () => {
     await paid({ at: T - 1, name: "Before" });
     await paid({ at: T + MIN, name: "After" });
     await processDiscordNotifications(T + 2 * MIN);
-    const content = sentBody().content;
+    const content = cardText();
     expect(content).not.toContain("Before");
     expect(content).toContain("After");
   });
@@ -410,7 +494,7 @@ describe("Discord notifications", () => {
     // Moved to another channel before the first message went out: what was waiting goes there.
     await setDiscordWebhook("maker", encrypt(URL_OK), T + 5 * MIN);
     await processDiscordNotifications(T + 6 * MIN);
-    expect(sentBody().content).toContain("Waiting");
+    expect(cardText()).toContain("Waiting");
 
     fetchMock.mockClear();
     await paid({ at: T + 7 * MIN, name: "Before" });
@@ -418,8 +502,8 @@ describe("Discord notifications", () => {
     await setDiscordWebhook("maker", encrypt(URL_OK), T + 8 * MIN);
     await paid({ at: T + 9 * MIN, name: "After" });
     await processDiscordNotifications(T + 30 * MIN);
-    expect(sentBody().content).toContain("After");
-    expect(sentBody().content).not.toContain("Before");
+    expect(cardText()).toContain("After");
+    expect(cardText()).not.toContain("Before");
   });
 
   it("posts nothing for creators without a webhook, and nothing while live sending is off", async () => {
@@ -529,16 +613,25 @@ describe("test message", () => {
   it("posts one marked message in the real format, inert, and stores nothing", async () => {
     expect(await sendDiscordTest("maker", T)).toBe("sent");
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(fetchMock.mock.calls[0][0]).toBe(URL_OK);
+    expect(fetchMock.mock.calls[0][0]).toBe(CARD_URL);
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", redirect: "manual" });
-    const body = sentBody();
-    expect(body.content).toContain("**Test message from buymeatokens.**");
-    expect(body.content).toContain("**A supporter** bought 1M AI tokens");
-    expect(body.content).toContain("/maker>");
+    const body = sentCard();
+    expect(cardText()).toContain("## Test message from buymeatokens");
+    expect(cardText()).toContain("**1. A supporter** bought 1M AI tokens");
+    expect(cardText()).toContain("Nobody paid anything.");
+    expect(parts(body).find((p) => p.type === 1)!.components![0].url).toMatch(/\/maker$/);
     expect(body.allowed_mentions).toEqual({ parse: [] });
-    expect(body.flags).toBe(4);
+    expect(body.flags).toBe(IS_COMPONENTS_V2 | 4);
     expect(await rows()).toEqual([]);
     expect((await getUserById("maker"))!.discordWebhookEnc).not.toBeNull();
+  });
+
+  it("falls back to the plain message when Discord refuses the card", async () => {
+    fetchMock.mockImplementationOnce(async () => status(400, { code: 50035 }));
+    expect(await sendDiscordTest("maker", T)).toBe("sent");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[1][0]).toBe(URL_OK);
+    expect(sentBody(1).content).toContain("**Test message from buymeatokens.**");
   });
 
   it("does nothing without a connected webhook", async () => {

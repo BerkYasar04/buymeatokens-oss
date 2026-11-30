@@ -57,7 +57,27 @@ store it encrypted (`users.discord_webhook_enc`). That check is a request to Dis
 an address that makes too many bad ones, so a creator gets five checks per ten minutes. It is never sent back to the browser; the page shows only the last four
 characters of its token. The URL is a credential: anyone who has it can post to that channel, so it is redacted from logs.
 
-**What is posted.** One plain message per batch, listing up to five supporters and counting the rest:
+**What is posted.** One card per batch (Discord Components V2: one container with the site's iris as its accent),
+listing up to five supporters and counting the rest. The title, the numbered supporters, a divider, a small line of
+details and a link button to the creator's public page:
+
+```
+## New support on buymeatokens
+──────────
+**1. Grace** bought 3M AI tokens
+> Love the CLI!
+-# <t:1764500000:f>          (Discord shows it in each reader's own time zone)
+──────────
+-# 1 supporter · 3M AI tokens in total
+[View page]                  (a link button)
+```
+
+The test message has the same layout with one made-up supporter, headed *Test message from buymeatokens*. A missing
+message, payment time or usable page address is left out of the card rather than failing it. A webhook made in channel
+settings only reads components when the request asks for them, so cards go to `…?with_components=true` with the
+`IS_COMPONENTS_V2` flag (`1 << 15`). If Discord refuses a card with a `400` (it posted nothing), the plain message
+below is sent once instead and `[discord] card refused, sent as plain text` is recorded, so a layout problem never costs
+a notification:
 
 ```
 **New support on buymeatokens**
@@ -72,7 +92,8 @@ messages are marked "(test)". **No dollar amounts**: the page shows tokens only,
 than the creator's inbox. Supporters' words are hostile input headed for someone's
 community, so the name and message are cut to one short line, stripped of control, zero-width and bidi characters, have
 mentions, links, invites and markdown made inert, and every request carries `allowed_mentions: { "parse": [] }` and
-`flags: 4` (no link previews). The message always stays under Discord's 2000 characters.
+`flags: 4` (no link previews). A card's text stays under Discord's 4000 characters and 40 components, and the plain
+message under 2000 characters.
 
 **Delivery rules** (`src/lib/discord-notifications.ts`; the email design with its own claim table, `discord_notifications`,
 so one channel can't block or repeat the other):

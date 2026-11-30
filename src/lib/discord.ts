@@ -86,7 +86,8 @@ export function discordText(text: string, max: number, escapedMax: number): stri
   return chars.length > max ? `${out}…` : out;
 }
 
-export type DiscordItem = { supporterName: string; message: string; units: number; test: boolean };
+/** paidAt (Unix ms) shows on a card as a Discord timestamp; left out when unknown. */
+export type DiscordItem = { supporterName: string; message: string; units: number; test: boolean; paidAt?: number | null };
 
 /**
  * The message for one batch of support. Mirrors what the public page shows of a supporter: the name (blank means
@@ -119,13 +120,120 @@ export function discordPayload(items: DiscordItem[], pageUrl: string, heading = 
   };
 }
 
-/** "Send test message": the real format with one made-up supporter, headed so nobody takes it for real support. */
+// ---- cards (Components V2) ----
+//
+// The card is what Discord gets first: one container with a title, the supporters, a divider, a line of secondary
+// details and a link button. It carries the same supporter text as discordPayload, escaped the same way, and
+// discordPayload stays as the plain fallback for when Discord refuses a card (see discord-notifications.ts).
+
+/** Message flag: the message is made only of components; content and embeds are refused with it. */
+export const IS_COMPONENTS_V2 = 1 << 15;
+/** Discord's limits: all text displays in one message together, and components in one message, nested ones included. */
+const CARD_TEXT_MAX = 4000;
+const CARD_COMPONENTS_MAX = 40;
+const BUTTON_URL_MAX = 512;
+/** The site's iris, as the container's accent. */
+const ACCENT = 0x5b6cf2;
+
+type TextDisplay = { type: 10; content: string };
+type Separator = { type: 14; divider: boolean; spacing: 1 | 2 };
+type LinkRow = { type: 1; components: { type: 2; style: 5; label: string; url: string }[] };
+
+const textDisplay = (content: string): TextDisplay => ({ type: 10, content });
+const divider = (): Separator => ({ type: 14, divider: true, spacing: 1 });
+
+/** A Discord timestamp, shown in each reader's own time zone, or null for a missing or odd value. */
+function discordTime(ms: number | null | undefined): string | null {
+  return typeof ms === "number" && Number.isFinite(ms) && ms > 0 ? `<t:${Math.floor(ms / 1000)}:f>` : null;
+}
+
+/** A link button, or null when the address isn't a plain http(s) link Discord would take. */
+function linkButton(url: string, label: string): LinkRow | null {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return null;
+  }
+  if ((parsed.protocol !== "https:" && parsed.protocol !== "http:") || url.length > BUTTON_URL_MAX) return null;
+  return { type: 1, components: [{ type: 2, style: 5, label, url }] };
+}
+
+export type DiscordCardKind = "support" | "test";
+
+const CARD_COPY: Record<DiscordCardKind, { title: string; intro: string | null; button: string }> = {
+  support: { title: "## New support on buymeatokens", intro: null, button: "View page" },
+  test: {
+    title: "## Test message from buymeatokens",
+    intro: "Your channel is connected. New support will look like this:",
+    button: "View page",
+  },
+};
+
+/** One supporter: number and name, what they bought, their public message, then when (as small text). */
+function cardEntry(item: DiscordItem, n: number): string {
+  const name = discordText(item.supporterName, NAME_MAX, ESCAPED_NAME_MAX) || "Someone";
+  const message = discordText(item.message, MESSAGE_MAX, ESCAPED_MESSAGE_MAX);
+  const meta = [item.test ? "Test payment" : null, discordTime(item.paidAt)].filter(Boolean).join(" · ");
+  return [
+    `**${n}. ${name}** bought ${formatTokens(item.units)} AI tokens`,
+    ...(message ? [`> ${message}`] : []),
+    ...(meta ? [`-# ${meta}`] : []),
+  ].join("\n");
+}
+
+/**
+ * The card for one batch of support, or for the test message. It shows what the plain message shows: names, public
+ * messages and tokens, never dollar amounts. Up to five supporters are listed and the rest counted, fewer if the text
+ * would pass Discord's limit. Without a usable page address the card has no button and is otherwise the same.
+ */
+export function discordCard(items: DiscordItem[], pageUrl: string, kind: DiscordCardKind = "support") {
+  const copy = CARD_COPY[kind];
+  const total = items.reduce((sum, i) => sum + (Number.isFinite(i.units) ? i.units : 0), 0);
+  const details = kind === "test"
+    ? "-# Sent from your dashboard. Nobody paid anything."
+    : `-# ${items.length} ${items.length === 1 ? "supporter" : "supporters"} · ${formatTokens(total)} AI tokens in total`;
+  const button = linkButton(pageUrl, copy.button);
+  const build = (shown: number): (TextDisplay | Separator | LinkRow)[] => {
+    const more = items.length - shown;
+    return [
+      textDisplay(copy.title),
+      ...(copy.intro ? [textDisplay(copy.intro)] : []),
+      divider(),
+      ...items.slice(0, shown).map((item, i) => textDisplay(cardEntry(item, i + 1))),
+      ...(more > 0 ? [textDisplay(`…and ${more} more`)] : []),
+      divider(),
+      textDisplay(details),
+      ...(button ? [button] : []),
+    ];
+  };
+  const textLength = (parts: ReturnType<typeof build>) => parts.reduce((sum, c) => sum + (c.type === 10 ? c.content.length : 0), 0);
+  let shown = Math.min(items.length, LISTED);
+  while (shown > 0 && textLength(build(shown)) > CARD_TEXT_MAX - 100) shown--;
+  const components = build(shown);
+  // The container, its children and the button inside the row: at most 12 with five supporters listed.
+  const count = 1 + components.reduce((sum, c) => sum + 1 + (c.type === 1 ? c.components.length : 0), 0);
+  if (count > CARD_COMPONENTS_MAX) throw new Error("Discord card has too many components");
+  return {
+    components: [{ type: 17, accent_color: ACCENT, components }],
+    // Nothing the supporter typed may ping anyone, whatever got past the escaping.
+    allowed_mentions: { parse: [] as string[] },
+    // Components only, and 4 = suppress embeds, so no link preview is fetched for anything in the text.
+    flags: IS_COMPONENTS_V2 | 4,
+  };
+}
+
+/** The made-up supporter in the test message, so the creator sees the real layout. */
+const TEST_ITEM: DiscordItem = { supporterName: "A supporter", message: "Thanks for building this!", units: 1, test: false };
+
+/** "Send test message" as a card: the real layout with one made-up supporter, headed so nobody takes it for real support. */
+export function discordTestCard(pageUrl: string, now = Date.now()) {
+  return discordCard([{ ...TEST_ITEM, paidAt: now }], pageUrl, "test");
+}
+
+/** "Send test message" as plain text: the fallback for discordTestCard. */
 export function discordTestPayload(pageUrl: string) {
-  return discordPayload(
-    [{ supporterName: "A supporter", message: "Thanks for building this!", units: 1, test: false }],
-    pageUrl,
-    "**Test message from buymeatokens.** New support will look like this:",
-  );
+  return discordPayload([TEST_ITEM], pageUrl, "**Test message from buymeatokens.** New support will look like this:");
 }
 
 // ---- requests ----
@@ -143,13 +251,15 @@ export type DiscordOutcome =
 
 const MAX_RETRY_AFTER_MS = 60 * 60 * 1000;
 
-async function request(webhook: ParsedWebhook, init: RequestInit): Promise<Response> {
-  // The URL was rebuilt from validated parts; manual redirects mean nothing can send us to another host.
-  return fetch(webhook.url, { ...init, redirect: "manual", signal: AbortSignal.timeout(SEND_TIMEOUT_MS), cache: "no-store" });
+async function request(webhook: ParsedWebhook, init: RequestInit, components = false): Promise<Response> {
+  // The URL was rebuilt from validated parts; manual redirects mean nothing can send us to another host. A webhook made
+  // in channel settings reads components (non-interactive ones only) when the request asks for them.
+  const url = components ? `${webhook.url}?with_components=true` : webhook.url;
+  return fetch(url, { ...init, redirect: "manual", signal: AbortSignal.timeout(SEND_TIMEOUT_MS), cache: "no-store" });
 }
 
-/** Posts a payload. Validates the URL again first; an invalid one is never requested. */
-export async function postToDiscord(rawUrl: string, payload: unknown): Promise<DiscordOutcome> {
+/** Posts a payload, a card when `components` is set. Validates the URL again first; an invalid one is never requested. */
+export async function postToDiscord(rawUrl: string, payload: unknown, options: { components?: boolean } = {}): Promise<DiscordOutcome> {
   const webhook = parseDiscordWebhook(rawUrl);
   if (!webhook) return { status: "gone" };
   try {
@@ -157,7 +267,7 @@ export async function postToDiscord(rawUrl: string, payload: unknown): Promise<D
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(payload),
-    });
+    }, options.components === true);
     if (res.ok) return { status: "sent" };
     if (res.status === 429) {
       const body = await res.json().catch(() => null) as { retry_after?: unknown } | null;
