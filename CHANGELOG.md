@@ -190,6 +190,9 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- Restore the previous PostgreSQL client after production dashboard and creator-page requests exceeded the
+  function time limit. Slow database initialization, migrations and queries now log their stage without SQL,
+  connection URLs or user data.
 - The dashboard header logo now links to the home page, while the Overview tab still opens the dashboard
   ([#128](https://github.com/Renanuya/buymeatokens-oss/issues/128)).
 - **Handles that would hide a page or impersonate someone can't be claimed** (`src/lib/username-rules.ts`):

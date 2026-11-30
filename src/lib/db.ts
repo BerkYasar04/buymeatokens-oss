@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import postgres from "postgres";
+import { slowOperation } from "./slow-operation";
 
 // Timestamps are Unix milliseconds, hence BIGINT.
 // RLS is enabled with no policies so Supabase's public Data API (anon key) can't
@@ -505,9 +506,9 @@ COMMENT ON TABLE users IS '${SCHEMA_VERSION}';
 `;
 
 async function applySchema(sql: postgres.Sql, url: string) {
-  const [row] = await sql.unsafe<{ v: string | null }[]>(
+  const [row] = await slowOperation("schema version", () => sql.unsafe<{ v: string | null }[]>(
     "SELECT obj_description(to_regclass('public.users'), 'pg_class') AS v",
-  );
+  ));
   if (row?.v === SCHEMA_VERSION) return;
   if (!mayApplySchema(url)) {
     await sql.end({ timeout: 1 });
@@ -516,7 +517,7 @@ async function applySchema(sql: postgres.Sql, url: string) {
         "Use the local Postgres from compose.yaml, or set ALLOW_REMOTE_SCHEMA=1 if you really mean to migrate it.",
     );
   }
-  await sql.unsafe(MIGRATE).simple();
+  await slowOperation("schema migration", () => sql.unsafe(MIGRATE).simple());
 }
 
 /** Returns a Postgres client with the schema applied (once per process). */
@@ -539,12 +540,12 @@ function getSql(): Promise<postgres.Sql> {
 
 /** Runs one statement. Write placeholders as `?`; they become `$1, $2, ...`. */
 export async function query(text: string, args: Arg[] = []): Promise<Result> {
-  const sql = await getSql();
+  const sql = await slowOperation("client initialization", getSql);
   let n = 0;
-  const res = await sql.unsafe(
+  const res = await slowOperation("query", () => sql.unsafe(
     text.replace(/\?/g, () => `$${++n}`),
     args as postgres.ParameterOrJSON<never>[],
-  );
+  ));
   return { rows: res as unknown as Row[], rowsAffected: res.count };
 }
 
