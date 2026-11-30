@@ -7,6 +7,7 @@
   },
   "scripts": {
     "check:typography": "node scripts/check-typography.mjs",
+    "db:seed": "npx --yes tsx scripts/seed.ts",
     "test": "vitest run",
     "dev": "next dev",
     "build": "next build",
