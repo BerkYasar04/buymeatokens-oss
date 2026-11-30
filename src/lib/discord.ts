@@ -170,13 +170,16 @@ const CARD_COPY: Record<DiscordCardKind, { title: string; intro: string | null; 
   },
 };
 
-/** One supporter: number and name, what they bought, their public message, then when (as small text). */
+/**
+ * One supporter: number and name, what they bought, their public message, then when (as small text). The dot after the
+ * number is escaped: "1. " would start an ordered list, which Discord indents and breaks onto its own line.
+ */
 function cardEntry(item: DiscordItem, n: number): string {
   const name = discordText(item.supporterName, NAME_MAX, ESCAPED_NAME_MAX) || "Someone";
   const message = discordText(item.message, MESSAGE_MAX, ESCAPED_MESSAGE_MAX);
   const meta = [item.test ? "Test payment" : null, discordTime(item.paidAt)].filter(Boolean).join(" · ");
   return [
-    `**${n}. ${name}** bought ${formatTokens(item.units)} AI tokens`,
+    `${n}\\. **${name}** bought ${formatTokens(item.units)} AI tokens`,
     ...(message ? [`> ${message}`] : []),
     ...(meta ? [`-# ${meta}`] : []),
   ].join("\n");

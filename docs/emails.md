@@ -64,7 +64,7 @@ details and a link button to the creator's public page:
 ```
 ## New support on buymeatokens
 ──────────
-**1. Grace** bought 3M AI tokens
+1\. **Grace** bought 3M AI tokens
 > Love the CLI!
 -# <t:1764500000:f>          (Discord shows it in each reader's own time zone)
 ──────────

@@ -189,8 +189,8 @@ describe("Discord card", () => {
     expect(card.components[0]).toMatchObject({ type: 17, accent_color: 0x5b6cf2 });
     expect(parts(card).map((p) => p.type)).toEqual([10, 14, 10, 10, 14, 10, 1]);
     expect(parts(card)[0].content).toBe("## New support on buymeatokens");
-    expect(parts(card)[2].content).toBe(`**1. Grace** bought 3M AI tokens\n> Love it\n-# <t:${T / 1000}:f>`);
-    expect(parts(card)[3].content).toBe(`**2. Ada** bought 2M AI tokens\n-# <t:${T / 1000}:f>`);
+    expect(parts(card)[2].content).toBe(`1\\. **Grace** bought 3M AI tokens\n> Love it\n-# <t:${T / 1000}:f>`);
+    expect(parts(card)[3].content).toBe(`2\\. **Ada** bought 2M AI tokens\n-# <t:${T / 1000}:f>`);
     expect(parts(card)[5].content).toBe("-# 2 supporters · 5M AI tokens in total");
     expect(parts(card)[6].components).toEqual([{ type: 2, style: 5, label: "View page", url: "https://buymeatokens.com/ada" }]);
   });
@@ -198,7 +198,7 @@ describe("Discord card", () => {
   it("leaves out what is missing instead of failing", () => {
     const card = discordCard([{ ...item, message: "", paidAt: null }], "not a url") as unknown as Card;
     expect(parts(card).some((p) => p.type === 1)).toBe(false);
-    expect(parts(card)[2].content).toBe("**1. Grace** bought 3M AI tokens");
+    expect(parts(card)[2].content).toBe("1\\. **Grace** bought 3M AI tokens");
     const long = discordCard([item], `https://buymeatokens.com/${"a".repeat(600)}`) as unknown as Card;
     expect(parts(long).some((p) => p.type === 1)).toBe(false);
     const odd = discordCard([item], "javascript:alert(1)") as unknown as Card;
@@ -252,7 +252,7 @@ describe("Discord notifications", () => {
     expect(body.allowed_mentions).toEqual({ parse: [] });
     expect(body.flags).toBe(IS_COMPONENTS_V2 | 4);
     expect(body.content).toBeUndefined();
-    expect(cardText()).toContain("**1. Grace** bought 3M AI tokens");
+    expect(cardText()).toContain("1\\. **Grace** bought 3M AI tokens");
     expect(cardText()).toContain("> Love the CLI!");
     expect(cardText()).toContain(`<t:${Math.floor(at / 1000)}:f>`);
     expect(cardText()).not.toMatch(/\$|1234|cents|USD/i);
@@ -433,7 +433,7 @@ describe("Discord notifications", () => {
     await processDiscordNotifications(at + MIN);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     const content = cardText();
-    expect(content.match(/^\*\*\d\. /gm)).toHaveLength(5);
+    expect(content.match(/^\d\\\. \*\*/gm)).toHaveLength(5);
     expect(content).toContain("…and 2 more");
     expect(content).toContain("Person0");
     expect(content).not.toContain("Person5");
@@ -443,13 +443,13 @@ describe("Discord notifications", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
     await processDiscordNotifications(at + 12 * MIN);
     expect(fetchMock).toHaveBeenCalledTimes(2);
-    expect(cardText(1)).toContain("**1. Late** bought");
+    expect(cardText(1)).toContain("1\\. **Late** bought");
   });
 
   it("shows an anonymous supporter as Someone, like the page", async () => {
     await paid({ at: T + MIN, name: "   " });
     await processDiscordNotifications(T + 2 * MIN);
-    expect(cardText()).toContain("**1. Someone** bought 3M AI tokens");
+    expect(cardText()).toContain("1\\. **Someone** bought 3M AI tokens");
   });
 
   it("follows the public page: a test payment only posts, labelled, while the creator is in test mode", async () => {
@@ -458,7 +458,7 @@ describe("Discord notifications", () => {
     expect(fetchMock).not.toHaveBeenCalled();
     await query("UPDATE users SET stripe_mode = 'test' WHERE id = 'maker'");
     await processDiscordNotifications(T + 3 * MIN);
-    expect(cardText()).toContain("**1. Tester** bought 3M AI tokens\n-# Test payment · <t:");
+    expect(cardText()).toContain("1\\. **Tester** bought 3M AI tokens\n-# Test payment · <t:");
   });
 
   it("makes hostile names and messages inert and keeps the whole payload short", async () => {
@@ -474,7 +474,7 @@ describe("Discord notifications", () => {
     const body = sentCard();
     expect(body.allowed_mentions).toEqual({ parse: [] });
     expect(textOf(body).length).toBeLessThanOrEqual(4000);
-    const supporterText = textOf(body).split("\n").filter((l) => /^\*\*\d\. /.test(l) || l.startsWith(">")).join("\n");
+    const supporterText = textOf(body).split("\n").filter((l) => /^\d\\\. \*\*/.test(l) || l.startsWith(">")).join("\n");
     expect(supporterText).not.toBe("");
     expect(supporterText).not.toMatch(/@everyone|@here|<[@#:]|\]\(|evil\.com|discord\.gg/);
     expect(supporterText).not.toContain(String.fromCharCode(0x202e));
@@ -617,7 +617,7 @@ describe("test message", () => {
     expect(fetchMock.mock.calls[0][1]).toMatchObject({ method: "POST", redirect: "manual" });
     const body = sentCard();
     expect(cardText()).toContain("## Test message from buymeatokens");
-    expect(cardText()).toContain("**1. A supporter** bought 1M AI tokens");
+    expect(cardText()).toContain("1\\. **A supporter** bought 1M AI tokens");
     expect(cardText()).toContain("Nobody paid anything.");
     expect(parts(body).find((p) => p.type === 1)!.components![0].url).toMatch(/\/maker$/);
     expect(body.allowed_mentions).toEqual({ parse: [] });
