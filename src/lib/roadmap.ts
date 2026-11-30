@@ -183,8 +183,9 @@ export function buildRoadmap(issues: GithubIssue[]): Roadmap {
  * (null). Later, a failed refresh throws instead, and Next keeps serving the last page that worked.
  */
 export async function loadRoadmap(): Promise<Roadmap | null> {
-  const issues = await labelledIssues(SOURCE_REPO, ROADMAP_LABEL);
+  let failure = "";
+  const issues = await labelledIssues(SOURCE_REPO, ROADMAP_LABEL, (reason) => { failure = reason; });
   if (issues) return buildRoadmap(issues);
   if (process.env.NEXT_PHASE === "phase-production-build") return null;
-  throw new Error("GitHub didn't return the roadmap issues; keeping the last roadmap page.");
+  throw new Error(`GitHub didn't return the roadmap issues; keeping the last roadmap page.${failure ? ` ${failure}` : ""}`);
 }
