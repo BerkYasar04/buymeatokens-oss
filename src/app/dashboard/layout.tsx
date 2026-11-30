@@ -23,7 +23,7 @@ export default async function DashboardLayout({ children }: { children: ReactNod
       {/* One row on wide screens: logo, tabs, then the page link and the account menu. */}
       <header className="border-b border-line">
         <div className="wrap flex h-[68px] items-center gap-10">
-          <Logo href="/dashboard" />
+          <Logo />
           <DashboardNav showAdmin={admin} inline />
           <div className="ml-auto flex items-center gap-2.5">
             <Link

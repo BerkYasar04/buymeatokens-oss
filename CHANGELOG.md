@@ -183,6 +183,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- The dashboard header logo now links to the home page, while the Overview tab still opens the dashboard
+  ([#128](https://github.com/Renanuya/buymeatokens-oss/issues/128)).
 - **Handles that would hide a page or impersonate someone can't be claimed** (`src/lib/username-rules.ts`):
   - The newer routes (`apply`, `directory`, `leaderboard`, the preview images, `widget`…) are reserved, so no
     creator page can end up hidden behind them.
