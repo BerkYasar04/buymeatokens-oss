@@ -122,6 +122,7 @@ export default async function AdminPage({ searchParams }: {
           <p className="eyebrow">Admin · Activity</p>
           <h1 className="display mt-4 break-words text-[clamp(2.5rem,6vw,4.5rem)]">Who&apos;s building.</h1>
           <p className="mt-4 max-w-xl text-sm leading-relaxed text-muted">New registrations and README badge adoption, all in one place.</p>
+          <Link href="/admin/readme" className="mt-4 inline-block text-sm font-semibold text-iris hover:underline">Check README integrations</Link>
         </div>
         <div className="grid grid-cols-2 gap-x-5 gap-y-6 border-y border-line py-6 sm:grid-cols-4">
           {[

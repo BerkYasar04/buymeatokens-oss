@@ -1,0 +1,26 @@
+{
+  "result": "passed",
+  "viewports": [
+    320,
+    360,
+    390,
+    768,
+    1024,
+    1440
+  ],
+  "checks": [
+    "invalid bulk input",
+    "case-insensitive deduplication",
+    "bulk scan with integrated, absent and failed READMEs",
+    "profile status",
+    "status filtering",
+    "CSV download and outreach exclusions",
+    "removal and preserved history",
+    "creator-triggered failure and recovery",
+    "anonymous page and export authorization",
+    "cron authorization",
+    "no horizontal overflow",
+    "no browser exceptions"
+  ],
+  "fixture": "Local PostgreSQL and deterministic GitHub responses; no production services or data"
+}

@@ -4,18 +4,20 @@ import { getStats, goalReached, listRecentPaid } from "./donations";
 import { repoStats } from "./github";
 import { githubRepo } from "./profile";
 import { hasPaymentMethod, type User } from "./users";
+import { repoIntegration } from "./readme-integration";
 
 /** Everything the public page shows for `creator`, read from the database and GitHub. */
 export async function loadCreatorPage(creator: User): Promise<CreatorPageModel> {
   const mode = creator.stripeMode ?? "live";
   const hasGoal = creator.goalUnits !== null && creator.goalStartedAt !== null;
   const repo = creator.projectUrl ? githubRepo(creator.projectUrl) : null;
-  const [stats, recent, reached, repoInfo, contributor] = await Promise.all([
+  const [stats, recent, reached, repoInfo, contributor, readmeIntegration] = await Promise.all([
     getStats(creator.id, mode),
     listRecentPaid(creator.id, mode, 20),
     goalReached(creator),
     repo ? repoStats(repo) : Promise.resolve(null),
     isContributor(creator.login),
+    creator.projectUrl ? repoIntegration(creator.projectUrl) : Promise.resolve(null),
   ]);
 
   const name = creator.displayName || creator.username || "";
@@ -39,6 +41,7 @@ export async function loadCreatorPage(creator: User): Promise<CreatorPageModel> 
     contributor,
     stats: { units: stats.units, supporters: stats.supporters },
     repo: repoInfo,
+    readmeIntegration,
     supporters: recent.map((d) => ({
       id: d.id,
       name: d.supporterName,

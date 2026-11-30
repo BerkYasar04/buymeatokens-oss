@@ -8,6 +8,9 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **README integration checks:** admins can queue public GitHub repositories, track integration and removal,
+  filter initial outreach candidates and export CSV. Creators can check their saved project from the dashboard;
+  its stored README status appears on their public profile ([#132](https://github.com/Renanuya/buymeatokens-oss/issues/132)).
 - **Atatürk memorial:** `/ataturk` opens with an animated signature, then shows an archival portrait,
   an English quotation and a dedication. The desktop layout fits one screen, with readable scrolling on mobile
   ([#123](https://github.com/Renanuya/buymeatokens-oss/pull/123)).

@@ -27,6 +27,27 @@ CREATE TABLE IF NOT EXISTS users (
 );
 CREATE INDEX IF NOT EXISTS users_sub_id ON users(sub_id);
 
+-- Public repository adoption; independent of copying a badge or registering an account.
+CREATE TABLE IF NOT EXISTS readme_integrations (
+  repo TEXT PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending', 'integrated', 'not_integrated', 'previously_integrated', 'check_failed')),
+  usernames TEXT NOT NULL DEFAULT '[]',
+  checked_at BIGINT,
+  last_integrated_at BIGINT
+);
+ALTER TABLE readme_integrations ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS readme_integrations_due ON readme_integrations(checked_at);
+-- A cross-process lease prevents overlapping scans; a provider cooldown survives server restarts.
+CREATE TABLE IF NOT EXISTS readme_scan_control (
+  id INTEGER PRIMARY KEY CHECK (id = 1),
+  lease TEXT,
+  lease_until BIGINT NOT NULL DEFAULT 0,
+  retry_at BIGINT NOT NULL DEFAULT 0
+);
+ALTER TABLE readme_scan_control ENABLE ROW LEVEL SECURITY;
+INSERT INTO readme_scan_control (id) VALUES (1) ON CONFLICT DO NOTHING;
+
 -- Successful README badge copies, aggregated by creator and badge style.
 CREATE TABLE IF NOT EXISTS badge_copy_stats (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
