@@ -97,7 +97,7 @@ export async function Board({ period }: { period: Period }) {
         ) : entries.length === 0 ? (
           <div className="mt-8 rounded-2xl border border-line bg-white p-6">
             <p className="font-semibold text-ink">Nobody is on the board yet.</p>
-            <p className="mt-1 text-sm text-muted">Creators opt in from their Account page, and appear once they receive support.</p>
+            <p className="mt-1 text-sm text-muted">Creators appear once they receive support, and can leave it from their Account page.</p>
             <div className="mt-4">
               <SignedInSwitch
                 signedOut={<Link href="/apply" className="btn-dark inline-flex px-5 py-2.5 text-[13px]">Create your page</Link>}

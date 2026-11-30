@@ -25,7 +25,7 @@ export function DirectoryCard({ initial, ready, categories, languages }: { initi
         <div className="min-w-0 flex-1">
           <h2 className="font-display text-lg font-semibold tracking-[-0.03em]">Project directory</h2>
           <p className="mt-1 text-xs leading-relaxed text-muted">
-            Let people find your project in the public directory. Off by default; you can unlist it any time.
+            Let people find your project in the public directory. On by default; you can unlist it any time.
           </p>
         </div>
         <button

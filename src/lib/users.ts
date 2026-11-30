@@ -55,7 +55,7 @@ export type User = {
   listedAt: number | null;
   projectCategory: string | null;
   projectLanguage: string | null;
-  /** Whether the creator's project is listed on the public leaderboard (src/lib/leaderboard.ts). Off by default. */
+  /** Whether the creator's project is listed on the public leaderboard (src/lib/leaderboard.ts). On for new pages. */
   leaderboardOptIn: boolean;
   /** When the creator last changed their page address (Unix ms), or null (see changeUsername). */
   usernameChangedAt: number | null;
@@ -237,6 +237,10 @@ export type Consent = { version: string; acceptedAt: number };
 /**
  * Returns false if the username is already taken. Claiming the name finishes the first setup step and records
  * the creator's consent in the same update, so a page never exists without it.
+ *
+ * A new page starts on the leaderboard and in the directory; the creator can turn either off. Both are set only here,
+ * where the page is created with the consent joining a public list needs (setDirectoryAction), so pages that already
+ * exist keep whatever they chose. The usual rules still decide who actually shows (leaderboard.ts, directory.ts).
  */
 export async function claimUsername(id: string, username: string, displayName: string, consent: Consent): Promise<boolean> {
   try {
@@ -244,7 +248,8 @@ export async function claimUsername(id: string, username: string, displayName: s
       `UPDATE users SET username = ?, display_name = ?,
        lifetime_free_granted_at = COALESCE(lifetime_free_granted_at, ?),
        setup_progress = GREATEST(setup_progress, 1),
-       terms_accepted_at = ?, terms_version = ?, age_confirmed_at = ?
+       terms_accepted_at = ?, terms_version = ?, age_confirmed_at = ?,
+       leaderboard_opt_in = true, listed_at = COALESCE(listed_at, ?::bigint)
        WHERE id = ? AND username IS NULL
          AND NOT EXISTS (SELECT 1 FROM username_redirects WHERE old_username = ? AND created_at > ?)`,
       [
@@ -254,6 +259,7 @@ export async function claimUsername(id: string, username: string, displayName: s
         consent.acceptedAt,
         consent.version,
         consent.acceptedAt,
+        Date.now(),
         id,
         username,
         Date.now() - USERNAME_REDIRECT_MS,

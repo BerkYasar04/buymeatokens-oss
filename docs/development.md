@@ -113,6 +113,34 @@ Open http://localhost:3000. The first request creates the tables.
 
 To see a page without lifetime free access, set `EARLY_ACCESS_OPEN=false` before you create it.
 
+## Demo data (optional)
+
+To skip the clicking, fill the local database with demo creators:
+
+```bash
+npm run db:seed
+```
+
+It adds four creators, each at a different stage, plus paid and pending support. Sign in with **"Continue without
+GitHub"** and type one of the names:
+
+| Name | What it has |
+|---|---|
+| `demo-new` | A claimed page, no payment method yet. Signing in resumes the guided setup |
+| `demo-stripe` | A Stripe test-mode key and test-mode support (paid and pending) |
+| `demo-wallet` | PayPal and a USDC address, a one-time goal, paid and pending support |
+| `demo-full` | Everything filled in: monthly goal, thank-you note, socials, replies and likes, listed in the directory and on the leaderboard |
+
+- It only writes to a local `POSTGRES_URL` (the same rule as `isLocalDatabaseHost` in `src/lib/db.ts`) and refuses
+  to run while `PROD_POSTGRES_URL` is set.
+- Running it again changes nothing. If one of the names already belongs to your own account, that creator is
+  skipped. To start over, empty the database (`docker compose down -v`, then `docker compose up -d db`) and seed
+  again.
+- The Stripe key on `demo-stripe` is a placeholder that Stripe refuses. To try a real test checkout, paste your own
+  `rk_test_…` key on **Dashboard → Payments**.
+- Demo support is never announced: the support emails skip it, and nothing goes to webhooks or Discord.
+- Pending support older than 48 hours expires the next time reconciliation runs, as real pending support does.
+
 ## Checks
 
 ```bash

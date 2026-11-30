@@ -141,6 +141,10 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
   numbered supporters with their message and payment time, a divider, a line of details and a *View page* button.
   Missing details are left out rather than failing the message, and if Discord refuses a card the old plain message is
   sent instead ([#142](https://github.com/Renanuya/buymeatokens-oss/issues/142)).
+- **New pages start on the leaderboard and in the project directory.** Both are turned on when a creator
+  claims their page during onboarding, and each can be turned off on its own. Pages that already exist keep their
+  choice, and the usual rules (a payment method, a description, live mode) still decide who shows
+  ([#133](https://github.com/Renanuya/buymeatokens-oss/issues/133)).
 - Creator profile sections now have clear 24px / 28px headings. Replaced the tiny all-caps labels across
   the site and emails with readable sentence-case text; a typography policy check prevents their return in CI.
 - Creator profiles align badges below their statistics, justify the full-width bio, and use matching filled
@@ -187,6 +191,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- The dashboard header logo now links to the home page, while the Overview tab still opens the dashboard
+  ([#128](https://github.com/Renanuya/buymeatokens-oss/issues/128)).
 - **Handles that would hide a page or impersonate someone can't be claimed** (`src/lib/username-rules.ts`):
   - The newer routes (`apply`, `directory`, `leaderboard`, the preview images, `widget`…) are reserved, so no
     creator page can end up hidden behind them.
