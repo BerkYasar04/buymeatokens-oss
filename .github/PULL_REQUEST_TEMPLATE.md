@@ -2,6 +2,8 @@
 Thanks for contributing! A few reminders:
 - One change per pull request. The PR title becomes the commit message (Conventional Commits, e.g. "fix(badge): ...").
 - Features need an issue labelled `status: accepted` first.
+- Write the whole pull request in English (title, description, commit messages).
+- UI changes need before and after screenshots, on desktop and mobile (a new screen only needs "after").
 - Never include real keys, wallet keys or personal data, including in screenshots.
 -->
 
@@ -17,12 +19,14 @@ Closes #
 
 ## Screenshots
 
-<!-- For UI changes: before and after, on desktop and mobile. Delete this section if it doesn't apply. -->
+<!-- Required for UI changes: before and after, on desktop and mobile. Delete this section only if nothing visible changed. -->
 
 ## Checklist
 
 - [ ] It's a small fix or docs change, or the linked issue is labelled `status: accepted`
 - [ ] `npm run typecheck`, `npm test` and `npm run build` pass locally
+- [ ] The title, description and commit messages are in English
+- [ ] UI changes include before and after screenshots (desktop and mobile), or nothing visible changed
 - [ ] Tests cover the new or changed behavior
 - [ ] Docs and `.env.example` are updated if behavior or configuration changed
 - [ ] I used only local and test credentials
