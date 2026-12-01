@@ -9,6 +9,11 @@ updates:
     labels: ["type: chore", "area: infra"]
     commit-message:
       prefix: "chore(deps)"
+    ignore:
+      # postgres 4.x made dashboard, creator pages and login time out in production (reverted in #151).
+      # Remove this once 4.x is verified against the Supabase pooler.
+      - dependency-name: "postgres"
+        update-types: ["version-update:semver-major"]
     groups:
       # One PR per week for routine updates; majors arrive separately so they get a proper look.
       minor-and-patch:
