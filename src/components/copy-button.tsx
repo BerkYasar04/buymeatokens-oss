@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { trackBadgeCopy } from "@/app/dashboard/badge-actions";
+import { CopyFailure } from "@/components/copy-failure";
 import { copyToClipboard } from "@/lib/clipboard";
 import type { BadgeStyle } from "@/lib/creator-activity";
 
@@ -9,6 +10,7 @@ export function CopyButton({ value, label = "Copy", badgeStyle }: { value: strin
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
 
   async function copy() {
     if (pending) return;
@@ -27,15 +29,14 @@ export function CopyButton({ value, label = "Copy", badgeStyle }: { value: strin
   }
 
   return (
-    <span className="relative inline-flex shrink-0">
-      <button type="button" onClick={copy} disabled={pending} aria-busy={pending} className="btn-line shrink-0 px-4 py-2 text-xs">
-        {copied ? "Copied" : failed ? "Try again" : label}
+    <span className="inline-flex shrink-0">
+      <button ref={button} type="button" onClick={copy} disabled={pending} aria-busy={pending}
+        className="btn-line shrink-0 px-4 py-2 text-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris">
+        {copied ? "Copied" : label}
       </button>
       <span role="status" className="sr-only">{copied ? "Copied to clipboard." : ""}</span>
       {failed ? (
-        <span role="alert" className="absolute right-0 bottom-full z-10 mb-2 w-56 rounded-lg border border-red-200 bg-white px-3 py-2 text-left text-sm text-red-800 shadow-sm">
-          Couldn’t copy. Please try again.
-        </span>
+        <CopyFailure triggerRef={button} onRetry={() => void copy()} onDismiss={() => setFailed(false)} />
       ) : null}
     </span>
   );

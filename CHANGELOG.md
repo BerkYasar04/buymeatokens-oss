@@ -143,6 +143,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Changed
 
+- **Copy error notifications:** a compact notice in the site palette adds retry and dismiss controls,
+  stays within mobile screens and remains visible above clipped previews.
 - **New pages start on the leaderboard and in the project directory.** Both are turned on when a creator
   claims their page during onboarding, and each can be turned off on its own. Pages that already exist keep their
   choice, and the usual rules (a payment method, a description, live mode) still decide who shows
