@@ -2,6 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import { trackBadgeCopy } from "@/app/dashboard/badge-actions";
+import { copyToClipboard } from "@/lib/clipboard";
 import { Glyph, SolidGlyph } from "@/components/glyph";
 import type { BadgeStyle } from "@/lib/creator-activity";
 
@@ -23,35 +24,52 @@ export function CopyButton({
   className?: string;
 }) {
   const [copied, setCopied] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [pending, setPending] = useState(false);
   const Icon = filled ? SolidGlyph : Glyph;
   async function copy() {
-    try {
-      await navigator.clipboard.writeText(value);
+    if (pending) return;
+    setPending(true);
+    setCopied(false);
+    setFailed(false);
+    const succeeded = await copyToClipboard(value);
+    setPending(false);
+    if (succeeded) {
       setCopied(true);
       setTimeout(() => setCopied(false), 1600);
       if (badgeStyle) void trackBadgeCopy(badgeStyle).catch(() => {});
-    } catch {
-      // Clipboard blocked (e.g. insecure context); the value is still visible to copy by hand.
+    } else {
+      setFailed(true);
     }
   }
   return (
-    <button
-      type="button"
-      onClick={copy}
-      title={copied ? "Copied" : label}
-      aria-label={copied ? "Copied" : label}
-      className={`relative grid shrink-0 place-items-center text-ink transition duration-200 ${copied ? "text-iris" : ""} ${className}`}
-    >
-      <Icon
-        name="copy"
-        className={`absolute size-4 transition duration-200 ${copied ? "scale-50 opacity-0" : "scale-100 opacity-100"}`}
-      />
-      <Icon
-        name="check"
-        {...(filled ? {} : { strokeWidth: 2.5 })}
-        className={`absolute size-4 transition duration-200 ${copied ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
-      />
-    </button>
+    <span className="relative inline-flex shrink-0">
+      <button
+        type="button"
+        onClick={copy}
+        disabled={pending}
+        aria-busy={pending}
+        title={copied ? "Copied" : failed ? "Copy failed. Try again." : label}
+        aria-label={copied ? "Copied" : failed ? "Copy failed. Try again." : label}
+        className={`relative grid shrink-0 place-items-center text-ink transition duration-200 ${copied ? "text-iris" : ""} ${className}`}
+      >
+        <Icon
+          name="copy"
+          className={`absolute size-4 transition duration-200 ${copied ? "scale-50 opacity-0" : "scale-100 opacity-100"}`}
+        />
+        <Icon
+          name="check"
+          {...(filled ? {} : { strokeWidth: 2.5 })}
+          className={`absolute size-4 transition duration-200 ${copied ? "scale-100 opacity-100" : "scale-50 opacity-0"}`}
+        />
+      </button>
+      <span role="status" className="sr-only">{copied ? "Copied to clipboard." : ""}</span>
+      {failed ? (
+        <span role="alert" className="absolute right-0 bottom-full z-10 mb-2 w-56 rounded-lg border border-red-200 bg-white px-3 py-2 text-left text-sm text-red-800 shadow-sm">
+          Couldn’t copy. Please try again.
+        </span>
+      ) : null}
+    </span>
   );
 }
 

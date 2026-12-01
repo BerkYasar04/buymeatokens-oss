@@ -193,6 +193,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- **Clipboard failures:** copy controls announce denied or unavailable clipboard access, allow retrying,
+  and record badge copies only after a successful write ([#164](https://github.com/Renanuya/buymeatokens-oss/pull/164)).
 - Restore the previous PostgreSQL client after production dashboard and creator-page requests exceeded the
   function time limit. Slow database initialization, migrations and queries now log their stage without SQL,
   connection URLs or user data.
