@@ -1,0 +1,153 @@
+{
+  "engine": "Installed Chrome, actual ShareLinks and CopyButton in an isolated component harness with production CSS and fonts",
+  "cases": [
+    {
+      "version": "before",
+      "longHandle": false,
+      "width": 390,
+      "scrollWidth": 390,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "before",
+      "longHandle": false,
+      "width": 1440,
+      "scrollWidth": 1440,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": false,
+      "width": 320,
+      "scrollWidth": 320,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": true,
+      "width": 320,
+      "scrollWidth": 320,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": false,
+      "width": 390,
+      "scrollWidth": 390,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": true,
+      "width": 390,
+      "scrollWidth": 390,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": false,
+      "width": 768,
+      "scrollWidth": 768,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": true,
+      "width": 768,
+      "scrollWidth": 768,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": false,
+      "width": 1440,
+      "scrollWidth": 1440,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    },
+    {
+      "version": "after",
+      "longHandle": true,
+      "width": 1440,
+      "scrollWidth": 1440,
+      "rowHeights": [
+        60,
+        60,
+        60,
+        60,
+        60,
+        60
+      ]
+    }
+  ],
+  "interactions": [
+    "320px, default handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "320px, long handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "390px, default handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "390px, long handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "768px, default handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "768px, long handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "1440px, default handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "1440px, long handle: all five exact clipboard URLs and source precedence; custom normalization/copy/empty state",
+    "Keyboard Enter copies LinkedIn; denied X clipboard shows feedback and retry copies the correct URL."
+  ],
+  "errors": []
+}

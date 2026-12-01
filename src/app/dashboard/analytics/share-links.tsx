@@ -10,6 +10,8 @@ import { tagName } from "@/lib/visit-source";
 const PLACES: { tag: string; label: string; icon: ReactNode }[] = [
   { tag: "discord", label: "Discord", icon: <SocialIcon network="discord" className="size-4 text-[#5865f2]" /> },
   { tag: "youtube", label: "YouTube", icon: <SocialIcon network="youtube" className="size-4 text-[#ff0000]" /> },
+  { tag: "x", label: "X", icon: <SocialIcon network="x" className="size-4" /> },
+  { tag: "linkedin", label: "LinkedIn", icon: <SocialIcon network="linkedin" className="size-4" /> },
   { tag: "newsletter", label: "Newsletter", icon: <Glyph name="at-sign" className="size-4" /> },
 ];
 

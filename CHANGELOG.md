@@ -8,6 +8,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Analytics share links:** ready-to-copy X and LinkedIn links credit visits to the corresponding source
+  ([#167](https://github.com/Renanuya/buymeatokens-oss/pull/167)).
 - **Automatic README adoption checks:** one hour after completing signup, the minute worker checks the creator's
   selected project, then their public repositories updated in the preceding two hours. Admin registrations show
   whether their own link or badge was found and link to the matching repository.
