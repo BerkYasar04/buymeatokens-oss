@@ -73,7 +73,7 @@ describe("published posts", () => {
     for (const href of internal) {
       const blog = /^\/blog\/([a-z0-9-]+)(?:#[a-z0-9-]+)?$/.exec(href);
       if (blog) expect(publishedSlugs.has(blog[1]), `broken or unpublished link ${href}`).toBe(true);
-      else expect(["/", "/apply", "/about", "/roadmap", "/blog", "/#how", "/#faq", "/#makers", "/alternatives/buy-me-a-coffee", "/alternatives/ko-fi"], `unknown link ${href}`).toContain(href);
+      else expect(["/", "/apply", "/about", "/roadmap", "/blog", "/#how", "/#faq", "/#makers"], `unknown link ${href}`).toContain(href);
     }
     expect(internal.filter((href) => href.startsWith("/blog/")).length, "links to other posts").toBeGreaterThanOrEqual(2);
 

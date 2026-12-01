@@ -17,7 +17,7 @@
     {
       "guid": "buymeatokens",
       "name": "buymeatokens",
-      "description": "buymeatokens is Buy Me a Coffee for AI tokens: an open source support page for developers. Supporters buy a developer 1M-token bundles, and the money goes straight to the developer's own Stripe, PayPal or USDC wallet with a 0% platform fee; buymeatokens never holds the funds. Developers get a public page, token goals, README badges, a supporter wall, a website button and cookieless analytics. It is built with Next.js and Postgres and licensed under AGPL-3.0.",
+      "description": "buymeatokens is an open-source support platform for developers and makers. Supporters contribute through AI-token bundles, and the money goes straight to the developer's own Stripe, PayPal or USDC wallet with a 0% platform fee; buymeatokens never holds the funds. Developers get a public page, token goals, README badges, a supporter wall, a website button and cookieless analytics. It is built with Next.js and Postgres and licensed under AGPL-3.0.",
       "webpageUrl": {
         "url": "https://buymeatokens.com",
         "wellKnown": "https://buymeatokens.com/.well-known/funding-manifest-urls"

@@ -7,13 +7,11 @@
 
 # buymeatokens
 
-**Buy Me a Coffee, but for AI tokens.**
+**Support the AI tools behind the projects you use.**
 
-Buy Me a Tokens (buymeatokens) is an open-source Buy Me a Coffee and Ko-fi alternative for developers.<br>
+Buy Me a Tokens (buymeatokens) is an open-source support platform for developers and makers.<br>
 Supporters contribute toward the AI tools behind their projects. Payments go straight to the creator's own Stripe,
 PayPal or USDC wallet, with 0% platform commission. Payment provider and network fees still apply.
-
-[Compare Buy Me a Coffee](https://buymeatokens.com/alternatives/buy-me-a-coffee) · [Compare Ko-fi](https://buymeatokens.com/alternatives/ko-fi)
 
 [Website](https://buymeatokens.com) · [Discord](https://discord.gg/CbaChQphmW) · [Roadmap](ROADMAP.md) · [Contributing](CONTRIBUTING.md) · [Local setup](docs/development.md) · [Security](SECURITY.md)
 

@@ -17,7 +17,7 @@ import { faqJsonLd, homepageJsonLd, jsonLdScript, organizationJsonLd, softwareJs
 const homeFaqs = (copy: ReturnType<typeof accessCopy>) => [
   {
     q: "What is Buy Me a Tokens?",
-    a: "Buy Me a Tokens (buymeatokens) is an open-source alternative to Buy Me a Coffee and Ko-fi for developers and makers. Supporters contribute money toward your AI tools, with 0% platform commission. Payments go directly to your own Stripe, PayPal or USDC wallet; provider and network fees may apply.",
+    a: "Buy Me a Tokens (buymeatokens) is an open-source support platform for developers and makers. Supporters contribute toward your AI tools through AI-token bundles, with 0% platform commission. Payments go directly to your own Stripe, PayPal or USDC wallet; provider and network fees may apply.",
   },
   {
     q: "Can I start right away?",

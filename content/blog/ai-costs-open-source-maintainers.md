@@ -57,7 +57,7 @@ Open source has always had a funding problem, and AI adds a new, very concrete c
 
 The established options:
 
-- **GitHub Sponsors and Open Collective**: recurring support, best for projects with an engaged community.
+- **Recurring community support**: ongoing contributions from people who depend on the project.
 - **Company sponsorships**: for libraries that businesses depend on.
 - **Grants and foundations**: for infrastructure-level projects, usually with an application process.
 - **One-off tips**: low friction, good for the long tail of grateful users.
@@ -80,7 +80,7 @@ Batch triage on small models, cache shared project context, review diffs instead
 
 ### How can users help pay for a maintainer's AI tools?
 
-Through GitHub Sponsors, Open Collective, company sponsorships or one-off support such as a buymeatokens page linked from the README. See [how to get your users to cover your AI bill](/blog/fund-your-ai-tokens).
+Through recurring community contributions, company sponsorships or one-off support such as a buymeatokens page linked from the README. See [how to get your users to cover your AI bill](/blog/fund-your-ai-tokens).
 
 ## The short version
 
