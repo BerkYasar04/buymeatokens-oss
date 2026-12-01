@@ -49,6 +49,25 @@ CREATE TABLE IF NOT EXISTS readme_scan_control (
 ALTER TABLE readme_scan_control ENABLE ROW LEVEL SECURITY;
 INSERT INTO readme_scan_control (id) VALUES (1) ON CONFLICT DO NOTHING;
 
+-- One automatic adoption check per completed GitHub signup, resumed across minute ticks.
+CREATE TABLE IF NOT EXISTS creator_readme_checks (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  due_at BIGINT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'integrated', 'not_integrated', 'check_failed')),
+  phase TEXT NOT NULL DEFAULT 'selected' CHECK (phase IN ('selected', 'recent')),
+  selected_repo TEXT,
+  matched_repo TEXT,
+  window_end_at BIGINT,
+  repositories TEXT NOT NULL DEFAULT '[]',
+  next_page INTEGER NOT NULL DEFAULT 1,
+  checked_count INTEGER NOT NULL DEFAULT 0,
+  attempted_at BIGINT,
+  completed_at BIGINT,
+  retry_at BIGINT NOT NULL DEFAULT 0
+);
+ALTER TABLE creator_readme_checks ENABLE ROW LEVEL SECURITY;
+CREATE INDEX IF NOT EXISTS creator_readme_checks_due ON creator_readme_checks(due_at, retry_at) WHERE completed_at IS NULL;
+
 -- Successful README badge copies, aggregated by creator and badge style.
 CREATE TABLE IF NOT EXISTS badge_copy_stats (
   user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

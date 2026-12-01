@@ -18,6 +18,14 @@ export type ReadmeIntegration = {
   lastIntegratedAt: number | null;
 };
 
+export type CreatorReadmeSummary = {
+  status: "pending" | "integrated" | "not_integrated" | "check_failed";
+  phase: "selected" | "recent";
+  dueAt: number;
+  completedAt: number | null;
+  matchedRepo: string | null;
+};
+
 const HANDLE = "[a-z0-9](?:[a-z0-9-]{1,28})[a-z0-9]";
 const VALID_HANDLE = new RegExp(`^${HANDLE}$`);
 

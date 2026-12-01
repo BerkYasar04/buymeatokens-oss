@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { num, query } from "./db";
 import { repoFromUrl } from "./github";
-import { checkReadme } from "./readme-github";
+import { checkReadme, type ReadmeCheck } from "./readme-github";
 import { csvField } from "./payment-export";
 import { README_STATUSES, type ReadmeIntegration, type ReadmeStatus } from "./readme-status";
 
@@ -65,13 +65,41 @@ export async function repoIntegration(url: string): Promise<ReadmeIntegration | 
   return rows.rows[0] ? fromRow(rows.rows[0]) : { repo, status: "pending", usernames: [], checkedAt: null, lastIntegratedAt: null };
 }
 
-/** One bounded worker shared by manual checks and cron. Every fetch is fresh and time-limited. */
-export async function scanReadmes(repo?: string): Promise<{ checked: number; deferred: boolean }> {
+/** Shared by automatic signup checks, manual checks and the daily repository scan. */
+export async function claimReadmeScan(): Promise<string | null> {
   const now = Date.now();
   const lease = randomUUID();
   const claim = await query(`UPDATE readme_scan_control SET lease = ?, lease_until = ?, retry_at = ?
     WHERE id = 1 AND lease_until <= ? AND retry_at <= ? RETURNING id`, [lease, now + 90_000, now + 60_000, now, now]);
-  if (!claim.rowsAffected) return { checked: 0, deferred: true };
+  return claim.rowsAffected ? lease : null;
+}
+
+export async function releaseReadmeScan(lease: string): Promise<void> {
+  await query("UPDATE readme_scan_control SET lease_until = 0, lease = NULL WHERE id = 1 AND lease = ?", [lease]);
+}
+
+export async function deferReadmeScan(lease: string, retryAt: number): Promise<void> {
+  await query("UPDATE readme_scan_control SET retry_at = GREATEST(retry_at, ?) WHERE id = 1 AND lease = ?", [retryAt, lease]);
+}
+
+export async function saveReadmeCheck(repo: string, result: ReadmeCheck, lease: string): Promise<boolean> {
+  // Retain the last known usernames and integration date on failure or removal.
+  const saved = await query(`UPDATE readme_integrations SET status = CASE
+    WHEN ? = 1 THEN 'check_failed' WHEN ? = 1 THEN 'integrated'
+    WHEN last_integrated_at IS NOT NULL THEN 'previously_integrated' ELSE 'not_integrated' END,
+    usernames = CASE WHEN ? = 1 THEN ? ELSE usernames END,
+    last_integrated_at = CASE WHEN ? = 1 THEN ? ELSE last_integrated_at END, checked_at = ? WHERE repo = ?
+    AND EXISTS (SELECT 1 FROM readme_scan_control WHERE id = 1 AND lease = ? AND lease_until > ?)`,
+  [result.usernames === null ? 1 : 0, result.usernames?.length ? 1 : 0, result.usernames?.length ? 1 : 0, JSON.stringify(result.usernames ?? []),
+    result.usernames?.length ? 1 : 0, Date.now(), Date.now(), repo, lease, Date.now()]);
+  return Boolean(saved.rowsAffected);
+}
+
+/** One bounded worker shared by manual checks and cron. Every fetch is fresh and time-limited. */
+export async function scanReadmes(repo?: string): Promise<{ checked: number; deferred: boolean }> {
+  const now = Date.now();
+  const lease = await claimReadmeScan();
+  if (!lease) return { checked: 0, deferred: true };
   let checked = 0;
   let deferred = false;
   try {
@@ -80,26 +108,17 @@ export async function scanReadmes(repo?: string): Promise<{ checked: number; def
       ORDER BY checked_at ASC NULLS FIRST, repo LIMIT ?`, [now - (repo ? 300_000 : DAY), ...(repo ? [repo] : []), SCAN_BATCH]);
     for (const row of due.rows) {
       const result = await checkReadme(String(row.repo));
-      // Retain the last known usernames and integration date on failure or removal.
-      const saved = await query(`UPDATE readme_integrations SET status = CASE
-        WHEN ? = 1 THEN 'check_failed' WHEN ? = 1 THEN 'integrated'
-        WHEN last_integrated_at IS NOT NULL THEN 'previously_integrated' ELSE 'not_integrated' END,
-        usernames = CASE WHEN ? = 1 THEN ? ELSE usernames END,
-        last_integrated_at = CASE WHEN ? = 1 THEN ? ELSE last_integrated_at END, checked_at = ? WHERE repo = ?
-        AND EXISTS (SELECT 1 FROM readme_scan_control WHERE id = 1 AND lease = ? AND lease_until > ?)`,
-      [result.usernames === null ? 1 : 0, result.usernames?.length ? 1 : 0, result.usernames?.length ? 1 : 0, JSON.stringify(result.usernames ?? []),
-        result.usernames?.length ? 1 : 0, Date.now(), Date.now(), row.repo as string, lease, Date.now()]);
-      if (!saved.rowsAffected) { deferred = true; break; }
+      if (!await saveReadmeCheck(String(row.repo), result, lease)) { deferred = true; break; }
       checked++;
       if (result.retryAt) {
-        await query("UPDATE readme_scan_control SET retry_at = GREATEST(retry_at, ?) WHERE id = 1 AND lease = ?", [result.retryAt, lease]);
+        await deferReadmeScan(lease, result.retryAt);
         deferred = true;
         break;
       }
     }
     return { checked, deferred };
   } finally {
-    await query("UPDATE readme_scan_control SET lease_until = 0, lease = NULL WHERE id = 1 AND lease = ?", [lease]);
+    await releaseReadmeScan(lease);
   }
 }
 

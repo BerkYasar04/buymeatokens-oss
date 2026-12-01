@@ -1,0 +1,28 @@
+{
+  "checks": [
+    "Native PostgreSQL schema upgrade/reapplication preserves existing users",
+    "RLS enabled",
+    "Concurrent workers perform one complete two-phase check",
+    "Stored matching repository is creator-specific",
+    "Account deletion cascades signup check"
+  ],
+  "results": [
+    {
+      "checked": 2,
+      "completed": 1,
+      "deferred": false
+    },
+    {
+      "checked": 0,
+      "completed": 0,
+      "deferred": false
+    }
+  ],
+  "calls": [
+    "https://api.github.com/repos/native/project",
+    "https://api.github.com/repos/native/project/readme",
+    "https://api.github.com/users/native/repos?type=owner&sort=updated&direction=desc&per_page=100&page=1",
+    "https://api.github.com/repos/native/recent",
+    "https://api.github.com/repos/native/recent/readme"
+  ]
+}

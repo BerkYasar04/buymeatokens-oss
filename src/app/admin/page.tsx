@@ -12,6 +12,7 @@ import { getCurrentUser } from "@/lib/session";
 import { emailConfigured } from "@/lib/email";
 import { opsAlertRecipient, recentOpsEvents, type OpsEvent } from "@/lib/ops";
 import { TERMS_VERSION } from "@/lib/legal/config";
+import { CreatorReadmeStatus } from "@/components/creator-readme-status";
 
 export const metadata: Metadata = { title: "Admin · Registrations", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -50,12 +51,13 @@ function RegistrationRow({ user }: { user: Registration }) {
         <p className="mt-1 text-xs text-muted">{timeAgo(user.createdAt)}</p>
       </div>
       <div className="text-sm">
-        <p className="mb-1 text-xs text-muted lg:hidden">Badge copies</p>
+        <p className="mb-1 text-sm text-muted lg:hidden">README adoption</p>
         <p className="font-semibold">{user.badgeCopies.toLocaleString("en-US")} <span className="font-normal text-muted">copies</span></p>
         {user.badgeCopies > 0 && (
           <p className="mt-1 text-xs text-muted">Button {user.buttonCopies} · Compact {user.compactCopies} · Wall {user.wallCopies}</p>
         )}
         {user.lastCopiedAt !== null && <p className="mt-1 text-xs text-muted">Last copied {timeAgo(user.lastCopiedAt)}</p>}
+        <CreatorReadmeStatus check={user.readmeCheck} setupDoneAt={user.setupDoneAt} />
         {user.email && (
           <Link href={`/admin/emails?user=${encodeURIComponent(user.id)}`} className="mt-2 inline-block text-xs font-semibold text-iris hover:underline">
             {user.welcomeStatus === "sent" ? "Welcome sent · Preview emails" : user.welcomeStatus === "unknown" || user.welcomeStatus === "sending" ? "Check email status" : "Preview emails"}
@@ -152,9 +154,9 @@ export default async function AdminPage({ searchParams }: {
             <h2 id="registrations-heading" className="font-display text-2xl font-semibold tracking-tight">Registrations</h2>
             <p className="text-xs text-muted">Newest first · GitHub accounts only</p>
           </div>
-          <p className="mb-5 text-xs leading-relaxed text-muted">Badge tracking starts with this update and counts successful copies from the dashboard. Copying a badge does not confirm it was added to a README.</p>
-          <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,1fr)] gap-6 border-t border-line py-3 text-xs font-semibold text-muted lg:grid" aria-hidden="true">
-            <span>Creator</span><span>Email</span><span>Joined</span><span>Badge copies</span>
+          <p className="mb-5 text-sm leading-relaxed text-muted">README checks run automatically one hour after setup: first the selected project, then public repositories updated in the preceding two hours. Only the creator&apos;s own link or badge counts. Copies are tracked separately.</p>
+          <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,1fr)] gap-6 border-t border-line py-3 text-sm font-semibold text-muted lg:grid" aria-hidden="true">
+            <span>Creator</span><span>Email</span><span>Joined</span><span>README adoption</span>
           </div>
           {registrations.length > 0 ? (
             <ul className="border-b border-line">{registrations.map((user) => <RegistrationRow key={user.id} user={user} />)}</ul>

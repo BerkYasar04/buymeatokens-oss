@@ -156,7 +156,9 @@ EMAIL_TEST_TO=you@example.com npx tsx scripts/send-welcome-test.ts <username> [w
 
 ## Scheduler (operators)
 
-Supabase `pg_cron` + `pg_net` POST to `/api/cron/emails` every minute. Each tick runs the setup emails (up to five),
+Supabase `pg_cron` + `pg_net` POST to `/api/cron/emails` every minute. The same tick also runs bounded automatic
+[signup README checks](readme-integrations.md#automatic-signup-checks), independently of email delivery.
+Each tick runs the setup emails (up to five),
 the support emails (up to ten creators), the Discord messages (up to five creators) and the site alerts, each on its own so one failing doesn't stop the others.
 The daily reconcile cron doesn't send email.
 

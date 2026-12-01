@@ -1,5 +1,32 @@
 # README integration checks
 
+## Automatic signup checks
+
+The existing Supabase minute worker (`POST /api/cron/emails`, authenticated with `EMAIL_CRON_SECRET`)
+automatically enrolls completed GitHub setups. Each creator becomes due **one hour after `setup_done_at`**;
+an unfinished setup is never scanned. Existing completed setups are also picked up once when this ships.
+There is no new scheduler or secret to configure, and no dashboard visit or admin click is needed.
+
+1. Read the creator's currently saved public GitHub project's README.
+2. If their own BuyMeATokens username is absent (or that public repo has no README), list their owned public
+   repositories, sorted by `updated_at`, and read those updated in the **preceding two hours**. Forks owned by
+   the creator are included. The selected project is not scanned twice.
+3. Stop when their own profile link, badge, wall or widget is found. Otherwise report **Not found** only after
+   the complete eligible list has been checked. Another creator's link does not count for this creator.
+
+The two-hour window is frozen at the first attempt so resumed batches use the same window. Queue and pagination
+progress live in the RLS-protected `creator_readme_checks` table and cascade on account deletion. Each tick uses
+at most five steps (a README, repo-list page or phase transition) within an eight-second budget. Large accounts
+continue on later ticks; concurrent workers share the repository scanner's database lease. A failed request
+is retried after five minutes, or GitHub's longer cooldown. Failure is never presented as absence. A completed
+signup check runs once; the separate daily scan below continues checking tracked repositories for removals.
+
+**Admin → Registrations → README adoption** shows each creator's scheduled/pending/failed/found/not-found
+result and links to the repository where their integration was found. These are creator-specific signup results;
+the repository screen and public project status below continue describing adoption by any creator.
+
+## Repository checks
+
 Admins open **Activity → Check README integrations** (`/admin/readme`). Paste one to 100 public GitHub
 repository URLs, separated by whitespace or commas, then choose **Queue and check**. URLs are normalized
 and deduplicated. An empty input processes the next due batch; each row also has **Recheck**.

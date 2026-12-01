@@ -1,0 +1,26 @@
+{
+  "engine": "Installed Chrome, actual Next.js admin pages and a disposable local PostgreSQL database",
+  "cases": [
+    {
+      "version": "before",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "version": "before",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "version": "after",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "version": "after",
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "errors": []
+}

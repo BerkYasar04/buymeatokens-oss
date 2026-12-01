@@ -8,6 +8,9 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Automatic README adoption checks:** one hour after completing signup, the minute worker checks the creator's
+  selected project, then their public repositories updated in the preceding two hours. Admin registrations show
+  whether their own link or badge was found and link to the matching repository.
 - **README integration checks:** admins can queue public GitHub repositories, track integration and removal,
   filter initial outreach candidates and export CSV. Creators can check their saved project from the dashboard;
   its stored README status appears on their public profile ([#132](https://github.com/Renanuya/buymeatokens-oss/issues/132)).
