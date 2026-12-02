@@ -110,7 +110,7 @@ describe("badge adoption and registrations", () => {
     expect(html).toContain("Registrations");
     expect(html).toContain("maker@example.com");
     expect(html).toContain("Creators who copied");
-    expect(html).not.toContain("Waiting");
+    expect(html).not.toContain("Waiting for approval");
     expect(html).not.toContain("Approved");
     for (const viewer of [null, { login: "other-user", authId: "github:2" }, { login: "owner", authId: "dev:owner" }]) {
       mocks.getCurrentUser.mockResolvedValueOnce(viewer);

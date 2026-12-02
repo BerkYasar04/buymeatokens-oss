@@ -1,4 +1,5 @@
 import { num, query, str } from "./db";
+import type { CreatorReadmeSummary } from "./readme-status";
 
 /** What was copied from the dashboard: the button badge, a compact badge (pill or flat), or the supporter wall. */
 export type BadgeStyle = "button" | "compact" | "wall";
@@ -30,6 +31,8 @@ export type Registration = {
   wallCopies: number;
   lastCopiedAt: number | null;
   welcomeStatus: string | null;
+  setupDoneAt: number | null;
+  readmeCheck: CreatorReadmeSummary | null;
 };
 
 /** Creator pages whose stored Terms acceptance is missing or for another TERMS_VERSION (dev accounts left out). */
@@ -70,7 +73,9 @@ export async function registrationOverview(requestedPage = 1) {
        COALESCE(b.button_copies, 0) AS button_copies,
        COALESCE(b.compact_copies, 0) AS compact_copies,
        COALESCE(b.wall_copies, 0) AS wall_copies,
-       b.last_copied_at, e.status AS welcome_status
+       b.last_copied_at, e.status AS welcome_status, u.setup_done_at,
+       r.status AS readme_status, r.phase AS readme_phase, r.due_at AS readme_due_at,
+       r.completed_at AS readme_completed_at, r.matched_repo
      FROM users u
      LEFT JOIN (
        SELECT user_id, SUM(copy_count) AS copies,
@@ -81,6 +86,7 @@ export async function registrationOverview(requestedPage = 1) {
        FROM badge_copy_stats GROUP BY user_id
      ) b ON b.user_id = u.id
      LEFT JOIN creator_email_deliveries e ON e.user_id = u.id AND e.template = 'creator-welcome-v2'
+     LEFT JOIN creator_readme_checks r ON r.user_id = u.id
      WHERE u.auth_id LIKE 'github:%'
      ORDER BY u.created_at DESC, u.id DESC LIMIT ? OFFSET ?`,
     [REGISTRATIONS_PAGE_SIZE, (page - 1) * REGISTRATIONS_PAGE_SIZE],
@@ -91,6 +97,9 @@ export async function registrationOverview(requestedPage = 1) {
     badgeCopies: num(r.badge_copies) ?? 0, buttonCopies: num(r.button_copies) ?? 0,
     compactCopies: num(r.compact_copies) ?? 0, wallCopies: num(r.wall_copies) ?? 0, lastCopiedAt: num(r.last_copied_at),
     welcomeStatus: str(r.welcome_status),
+    setupDoneAt: num(r.setup_done_at),
+    readmeCheck: r.readme_status ? { status: r.readme_status as CreatorReadmeSummary["status"], phase: r.readme_phase as CreatorReadmeSummary["phase"],
+      dueAt: num(r.readme_due_at) ?? 0, completedAt: num(r.readme_completed_at), matchedRepo: str(r.matched_repo) } : null,
   }));
   return { stats, registrations, page, pages };
 }

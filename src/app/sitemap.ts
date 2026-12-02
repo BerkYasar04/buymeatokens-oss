@@ -1,6 +1,5 @@
 import type { MetadataRoute } from "next";
 import { getAllPosts } from "@/lib/blog";
-import { ALTERNATIVES, COMPARISON_UPDATED } from "@/lib/alternatives";
 import { appUrl } from "@/lib/config";
 import { listIndexableCreators, PRODUCT_IMAGE } from "@/lib/seo";
 
@@ -15,14 +14,6 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const creators = await listIndexableCreators().catch(() => []);
   return [
     { url: base, changeFrequency: "weekly", priority: 1, images: [`${base}${PRODUCT_IMAGE}`] },
-    { url: `${base}/alternatives`, lastModified: COMPARISON_UPDATED, changeFrequency: "monthly", priority: 0.8, images: [`${base}${PRODUCT_IMAGE}`] },
-    ...ALTERNATIVES.map((alternative) => ({
-      url: `${base}/alternatives/${alternative.slug}`,
-      lastModified: COMPARISON_UPDATED,
-      changeFrequency: "monthly" as const,
-      priority: 0.8,
-      images: [`${base}${PRODUCT_IMAGE}`],
-    })),
     { url: `${base}/blog`, lastModified: newestPost || undefined, changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/about`, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/ataturk`, changeFrequency: "yearly", priority: 0.5 },

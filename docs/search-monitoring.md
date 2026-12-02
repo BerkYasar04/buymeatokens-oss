@@ -1,54 +1,40 @@
 # Search visibility follow-up
 
-## Baseline and interpretation
+## Retirement monitoring
 
-The operator's Google screenshot for `buy me a tokens` shows a blog post from buymeatokens.com in third place with
-a generic globe icon. It is one signed-in user's result on November 29, 2026, not a global ranking measurement.
-The screenshot does not establish whether the home page is indexed. Search Console URL inspection is needed for that.
+The comparison namespace and comparison article were retired under #171. Check
+their HTTP 410 responses after deployment and keep them absent from internal
+links, the sitemap, discovery files and current marketing assets. Leave crawler
+access open so search engines can observe removal. Record the response and date
+of each indexing notification or removal request. Acceptance is not proof that a
+search engine has already removed a result.
 
-The new Buy Me a Coffee comparison initially returned `URL is unknown to Google` in Search Console. Its live check
-completed and `Indexing requested` was confirmed. This is request acceptance, not proof of inclusion in search.
-Google also accepted the updated sitemap. IndexNow accepted a batch of all 59 public sitemap URLs with HTTP 200.
+Previous comparison-oriented query sets and audit screenshots are withdrawn;
+they must not guide new marketing work while review is pending.
 
-## Repeatable query set
-
-Use the following queries on Google and Bing and as prompts in AI tools with web search enabled:
+## Current query set
 
 1. buy me a tokens
 2. buymeatokens
-3. Buy Me a Coffee alternative for developers
-4. open-source Buy Me a Coffee alternative
-5. Ko-fi alternative for developers
-6. open-source Ko-fi alternative
-7. developer support page with README badge
-8. fund AI tools for open-source projects
-9. direct payments support platform for developers
-10. one-off funding alternatives for open-source maintainers
+3. open-source developer support platform
+4. developer support page with README badge
+5. fund AI tools for open-source projects
+6. direct payments support platform for developers
+7. one-off project funding for maintainers
 
-For AI answers, repeat the non-brand prompts in three new conversations per tool. Keep the language, country and
-web-search setting consistent; record the date, exact prompt, product mentions, cited URLs and factual errors.
-Do not average a signed-in search position together with a position from another country or device. Report the
-share of answers that mention the product and the share that cite its site separately, with the sample size.
-No AI answer benchmark has been completed yet, so there is no baseline citation or recommendation rate.
+Keep language, country and device consistent when comparing results. Track brand
+and non-brand queries separately. For AI answers, record the exact prompt,
+product mentions, cited URLs and factual errors with the date and sample size.
 
-## Weekly review
+## Weekly checks
 
-- In Search Console, review impressions, clicks, CTR and average position for brand and non-brand queries separately.
-  Check the home page, comparison URLs and relevant blog URLs for indexing and the selected canonical.
-- In Bing Webmaster, confirm the sitemap status and inspect the same public URLs. Review search performance and the
-  AI Performance report if available for the property. An empty report is not proof of a configuration error.
-- In Yandex Webmaster, finish the sitemap submission when its read-only incident is resolved; review submitted-page
-  statuses before repeating requests. IndexNow already provides a notification route to participating engines.
-- Review real-user Core Web Vitals when field data is available. A Lighthouse lab score is not a field-data pass.
-- Record actual referral visits and completed creator setups when existing analytics can identify them. Do not treat
-  a bot request, a directory listing or an accepted indexing notification as a human referral or a recommendation.
+- Inspect current public pages and selected canonicals in available webmaster tools.
+- Confirm sitemap processing and review crawl errors and retired-page indexing status.
+- Review impressions, clicks, CTR and average position separately by query group.
+- Check field Core Web Vitals when available; lab scores are a separate measure.
+- Distinguish real referrals and creator setups from bots and indexing notifications.
 
-Do not re-submit unchanged URLs repeatedly, add fake review data, or repeat keywords in hidden text. No query,
-listing, structured-data tag or AI text file guarantees a recommendation or search position.
-
-## Access constraints
-
-Native interaction with the signed-in Chrome window was stopped at the operator's request to avoid taking game
-focus. The remaining Google home-page/Ko-fi inspections and Bing sitemap panel review need a foreground-safe browser
-connection or a time when that constraint is lifted. No browser cookies, saved passwords or login tokens have been
-extracted or copied to another browser.
+Do not repeatedly resubmit unchanged URLs or treat directory listings, accepted
+notifications or individual signed-in results as proof of ranking or endorsement.
+Use normal authorized account access for webmaster tools; do not extract browser
+cookies, passwords or login tokens to automate a submission.

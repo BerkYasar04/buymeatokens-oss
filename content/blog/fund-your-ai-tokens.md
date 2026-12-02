@@ -4,14 +4,14 @@ description: "Your users benefit from the AI tokens you spend on your project. H
 answer: "Put a short, specific ask where users feel grateful: the README, release notes, docs and fixed issues. Explain that support pays for the AI tokens you spend fixing their bugs, show progress and keep it low-pressure. A buymeatokens page takes minutes to set up, pays you directly and includes a live README badge."
 date: 2026-11-24
 category: open-source
-keywords: fund open source, get paid for open source, readme sponsor badge, buy me a coffee alternative, developer donations, support open source developers
+keywords: fund open source, get paid for open source, readme sponsor badge, developer funding, developer donations, support open source developers
 ---
 
 If you maintain an open source project, a free tool, a popular template or a developer newsletter, you're probably spending money on AI to keep it going: coding agents for fixes, models for triage and docs, API calls for the features themselves. Your users benefit from every one of those tokens. Many of them would be glad to chip in if you made it easy and made the ask concrete.
 
-## Why "tokens" works better than "coffee"
+## Make the cost concrete
 
-"Buy me a coffee" is friendly, but it's a metaphor. Nobody really thinks the money becomes coffee, and it says nothing about the work.
+AI tools are a recurring project expense. A specific funding goal helps users understand how their contribution supports maintenance, documentation and new features.
 
 Asking users to cover AI tokens is literal. You spend real money on tokens to fix their bugs and ship their feature requests, and support pays for more of that. Developers understand tokens and know they cost money, and many of them pay for the same tools. That shared context makes the ask feel fair rather than awkward.
 

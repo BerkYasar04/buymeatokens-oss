@@ -68,7 +68,7 @@ Cheap models make this even more dramatic: at $0.10 per million input tokens, cl
 
 ## Why "tokens" is a fair unit for support
 
-Developers who build with AI often spend real money on it every month: API keys, agent subscriptions, overages. "Buy me a coffee" never quite matched that cost. A token bundle does. It tells a maintainer's users exactly what their support pays for.
+Developers who build with AI often spend real money on it every month: API keys, agent subscriptions, overages. A token bundle makes that recurring cost concrete. It tells a maintainer's users what their support helps pay for.
 
 On buymeatokens, each creator sets a price per 1M-token bundle (the default is $5) and supporters choose 1M, 3M or 5M. The money goes straight to the creator's own Stripe, PayPal or USDC wallet, with no platform cut, and the creator spends it on whatever tools they use. We don't sell provider credits; tokens are the unit of thanks.
 

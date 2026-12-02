@@ -57,7 +57,7 @@ custom: ["https://buymeatokens.com/yourname"]
 
 The file supports GitHub Sponsors and a list of other platforms by name (such as Patreon, Open Collective, Ko-fi and Liberapay), plus up to four **custom** URLs for anything else. Put the file in the repository's `.github` folder, or in a `.github` repository on your account or organization to apply it to every repo that doesn't have its own. Then turn on **Sponsorships** under the repository's Settings → General → Features: until that box is ticked, GitHub hides the button even when the file is there. Custom links appear as plain links under "Sponsor this project" in the sidebar; only GitHub Sponsors profiles get a button there.
 
-A good combination is one recurring option and one one-off option. If you're choosing between platforms, see [Buy Me a Coffee alternatives for developers](/blog/buy-me-a-coffee-alternatives-developers).
+A funding setup can include both recurring contributions and one-off support. For a concrete way to explain your project's AI costs, see [how to get your users to cover your AI bill](/blog/fund-your-ai-tokens).
 
 ## 3. Funding links in package metadata
 

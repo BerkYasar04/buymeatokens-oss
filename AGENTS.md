@@ -35,6 +35,11 @@ POSTGRES_URL=postgres://x:y@127.0.0.1:9/none npm run build   # an unreachable UR
   Setup steps live in one centered white card: an icon tile, a short title and one muted line, then the fields.
   Controls in a row share one height. Don't add step lists, big side headlines, decorative previews, fake mockups or
   rotated cards; they have been tried and rejected. All copy is in English.
+- **Pull requests are in English.** The title, description and commit messages are all English,
+  whatever language the discussion happened in.
+- **UI pull requests need before and after screenshots.** Any PR that changes what a person sees must show the
+  affected screen, component or email before and after the change, on desktop (1440px) and mobile (390px), in the
+  description. A brand-new screen only needs "after" screenshots. Without them it is not ready for review. Never include real keys or personal data in a screenshot.
 - **Keep diffs small** and focused on the task. Don't reformat files you aren't otherwise changing.
 - **Typography:** the old tiny, all-caps, widely spaced label style is banned everywhere, including emails.
   Use sentence case, normal letter spacing and labels of at least 14px. Creator profile section headings are

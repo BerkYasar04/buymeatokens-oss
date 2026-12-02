@@ -10,7 +10,7 @@ export const SITE_ALTERNATE_NAME = "Buy Me a Tokens";
 export const PRODUCT_IMAGE = "/images/creator-support-preview.webp";
 
 export const SITE_SUMMARY =
-  "Buy Me a Tokens (buymeatokens) is an open-source Buy Me a Coffee and Ko-fi alternative for developers and makers: supporters buy them AI token bundles " +
+  "Buy Me a Tokens (buymeatokens) is an open-source support platform for developers and makers: supporters buy them AI token bundles " +
   "(1M, 3M or 5M tokens) to help cover the AI tools behind their work. Payments go directly to the " +
   "creator's own Stripe, PayPal or USDC (Base) wallet, and buymeatokens takes a 0% platform commission.";
 

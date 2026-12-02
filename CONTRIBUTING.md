@@ -67,11 +67,17 @@ docs: explain the PayPal IPN flow
 ```
 
 Common types are `feat`, `fix`, `docs`, `test`, `refactor`, `perf` and `chore`. Your commits inside the branch
-can be as messy as you like.
+can be as messy as you like, but write them in English.
+
+### Pull request rules
+
+- **Write the pull request in English:** title, description and commit messages.
+- **A UI change must include before and after screenshots**, on desktop (1440px) and mobile (390px), of the
+  affected screen, component or email. For a brand-new screen the "after" screenshots are enough. A pull request
+  that changes what people see and has no screenshots isn't ready for review.
 
 ### UI changes
 
-- Attach **before and after screenshots**, on desktop and mobile.
 - Follow the existing design language: calm, compact screens in the site's palette (paper, ink, lilac, iris). Each
   setup step is one centered white card with an icon tile, a short title and one muted line, then the fields.
   Controls in a row share one height. Please don't add step lists, big side headlines, decorative previews or

@@ -1,0 +1,161 @@
+{
+  "engine": "Installed Chrome, actual Next.js dashboard and Stripe guide, local PostgreSQL fixtures",
+  "cases": [
+    {
+      "version": "before",
+      "kind": "field",
+      "width": 390,
+      "scrollWidth": 390,
+      "alert": {
+        "x": 110,
+        "y": 897.90625,
+        "width": 224,
+        "height": 58
+      }
+    },
+    {
+      "version": "before",
+      "kind": "button",
+      "width": 390,
+      "scrollWidth": 390,
+      "alert": {
+        "x": 106,
+        "y": 900,
+        "width": 224,
+        "height": 58
+      }
+    },
+    {
+      "version": "before",
+      "kind": "field",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "alert": {
+        "x": 1115.984375,
+        "y": 774.34375,
+        "width": 224,
+        "height": 58
+      }
+    },
+    {
+      "version": "before",
+      "kind": "button",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "alert": {
+        "x": 552,
+        "y": 899.96875,
+        "width": 224,
+        "height": 58
+      }
+    },
+    {
+      "version": "after",
+      "kind": "field",
+      "width": 320,
+      "scrollWidth": 320,
+      "alert": {
+        "x": 16,
+        "y": 826.5,
+        "width": 288,
+        "height": 157.5
+      }
+    },
+    {
+      "version": "after",
+      "kind": "button",
+      "width": 320,
+      "scrollWidth": 320,
+      "alert": {
+        "x": 16,
+        "y": 826.5,
+        "width": 288,
+        "height": 157.5
+      }
+    },
+    {
+      "version": "after",
+      "kind": "field",
+      "width": 390,
+      "scrollWidth": 390,
+      "alert": {
+        "x": 16,
+        "y": 826.5,
+        "width": 358,
+        "height": 157.5
+      }
+    },
+    {
+      "version": "after",
+      "kind": "button",
+      "width": 390,
+      "scrollWidth": 390,
+      "alert": {
+        "x": 16,
+        "y": 826.5,
+        "width": 358,
+        "height": 157.5
+      }
+    },
+    {
+      "version": "after",
+      "kind": "field",
+      "width": 768,
+      "scrollWidth": 768,
+      "alert": {
+        "x": 360,
+        "y": 841.25,
+        "width": 384,
+        "height": 134.75
+      }
+    },
+    {
+      "version": "after",
+      "kind": "button",
+      "width": 768,
+      "scrollWidth": 768,
+      "alert": {
+        "x": 360,
+        "y": 841.25,
+        "width": 384,
+        "height": 134.75
+      }
+    },
+    {
+      "version": "after",
+      "kind": "field",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "alert": {
+        "x": 1032,
+        "y": 841.25,
+        "width": 384,
+        "height": 134.75
+      }
+    },
+    {
+      "version": "after",
+      "kind": "button",
+      "width": 1440,
+      "scrollWidth": 1440,
+      "alert": {
+        "x": 1032,
+        "y": 841.25,
+        "width": 384,
+        "height": 134.75
+      }
+    }
+  ],
+  "interactions": [
+    "field, 320px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "button, 320px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "field, 390px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "button, 390px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "field, 768px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "button, 768px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "field, 1440px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "button, 1440px: denied/missing clipboard, keyboard retry success, pending rejection clears success, Escape/dismiss/outside interaction, focus return",
+    "Badge tracking: failed write records zero copies; a successful retry records exactly one."
+  ],
+  "errors": []
+}

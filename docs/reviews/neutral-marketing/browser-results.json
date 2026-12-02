@@ -1,0 +1,361 @@
+{
+  "engine": "Installed Chrome with actual production Next.js builds; loopback database deliberately unreachable",
+  "http": [
+    {
+      "path": "/alternatives",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/buy-me-a-coffee",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/buy-me-a-coffee",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/ko-fi",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/ko-fi",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/blog/buy-me-a-coffee-alternatives-developers",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/blog/buy-me-a-coffee-alternatives-developers",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/unknown/nested",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/unknown/nested",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/ko-fi?ref=old",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/ko-fi?ref=old",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/",
+      "method": "GET",
+      "status": 410
+    },
+    {
+      "path": "/alternatives/",
+      "method": "HEAD",
+      "status": 410
+    },
+    {
+      "path": "/",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/about",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/ataturk",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/roadmap",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/directory",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/leaderboard",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/apply",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/terms",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/privacy",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/faq/taxes",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/buymeatokens-is-open-source",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/reduce-llm-api-costs",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/compact-vs-clear-context",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/batch-api-half-price",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/chatbot-memory-token-cost",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/choose-right-model-size",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/context-window-explained",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/debug-with-ai-fewer-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/ai-usage-limits-last-longer",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/images-pdfs-token-cost",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/what-1-million-tokens-buys",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/add-support-button-github-readme",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/how-to-count-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/control-ai-output-length",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/fund-your-ai-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/reduce-claude-code-token-usage",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/track-llm-token-usage",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/claude-md-agents-md-token-efficient",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/write-shorter-prompts",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/input-vs-output-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/plan-before-you-code-ai",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/prompt-caching-explained",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/rag-token-budget",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/stop-ai-agent-reading-whole-repo",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/structured-outputs-fewer-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/subagents-token-cost",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/mcp-tools-token-overhead",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/thinking-tokens-reasoning-cost",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/ai-costs-open-source-maintainers",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/what-is-a-token-in-ai",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/cursor-usage-tips",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/non-english-text-more-tokens",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/llms.txt",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/llms-full.txt",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/funding.json",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/blog/rss.xml",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/robots.txt",
+      "method": "GET",
+      "status": 200
+    },
+    {
+      "path": "/leaderboard/daily",
+      "method": "GET",
+      "status": 200,
+      "internalLink": true
+    },
+    {
+      "path": "/leaderboard/weekly",
+      "method": "GET",
+      "status": 200,
+      "internalLink": true
+    },
+    {
+      "path": "/leaderboard/monthly",
+      "method": "GET",
+      "status": 200,
+      "internalLink": true
+    }
+  ],
+  "views": [
+    {
+      "version": "before",
+      "page": "home FAQ/footer",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "version": "before",
+      "page": "home FAQ/footer",
+      "width": 1440,
+      "scrollWidth": 1440
+    },
+    {
+      "version": "after",
+      "page": "home FAQ/footer",
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "version": "after",
+      "page": "home FAQ/footer",
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "errors": [],
+  "brokenLinks": []
+}

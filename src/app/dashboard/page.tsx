@@ -26,6 +26,9 @@ import { reportError } from "@/lib/ops";
 import { SETUP_STEPS, resumePath, setupProgress } from "@/lib/setup";
 import { requireCreator } from "@/lib/session";
 import { getUserById, hasPaymentMethod } from "@/lib/users";
+import { repoIntegration } from "@/lib/readme-integration";
+import { ReadmeIntegrationStatus } from "@/components/readme-integration";
+import { ReadmeCheck } from "./readme-check";
 
 export default async function DashboardPage() {
   const sessionUser = await requireCreator();
@@ -36,7 +39,7 @@ export default async function DashboardPage() {
 
   const mode = user.stripeMode ?? "live";
   const hasGoal = user.goalUnits !== null && user.goalStartedAt !== null;
-  const [stats, recent, goalReached, history, referrals, contributor, visitors] = await Promise.all([
+  const [stats, recent, goalReached, history, referrals, contributor, visitors, readmeIntegration] = await Promise.all([
     getStats(user.id, mode),
     listRecentPaid(user.id, null, 5),
     progressOf(user),
@@ -44,6 +47,7 @@ export default async function DashboardPage() {
     referralStats(user.id),
     isContributor(user.login),
     visitorsSince(user.id, Date.now() - 29 * 86_400_000).catch(() => null),
+    user.projectUrl ? repoIntegration(user.projectUrl) : Promise.resolve(null),
   ]);
   const setupDone = user.setupDoneAt !== null;
   const stepsDone = setupProgress(user);
@@ -287,6 +291,10 @@ export default async function DashboardPage() {
             <div className="card flex h-full flex-col p-6 sm:p-7">
               <CardHead title="Get found" id="readme-badge" />
               <ReadmeTools username={username} pageUrl={pageUrl} base={base} hasGoal={hasGoal} />
+              {readmeIntegration && <div className="mt-4 border-t border-line pt-3">
+                <ReadmeIntegrationStatus integration={readmeIntegration} />
+                <ReadmeCheck />
+              </div>}
             </div>
           </Reveal>
 

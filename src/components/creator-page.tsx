@@ -14,6 +14,8 @@ import { shortName } from "@/lib/format";
 import type { RepoStats } from "@/lib/github";
 import type { GoalPeriod } from "@/lib/profile";
 import type { Socials } from "@/lib/socials";
+import { ReadmeIntegrationStatus } from "@/components/readme-integration";
+import type { ReadmeIntegration } from "@/lib/readme-status";
 
 export type PageSupporter = {
   id: string;
@@ -42,6 +44,7 @@ export type CreatorPageModel = {
   contributor: boolean;
   stats: { units: number; supporters: number };
   repo: RepoStats | null;
+  readmeIntegration?: ReadmeIntegration | null;
   supporters: PageSupporter[];
   payments: { cardEnabled: boolean; paypalEnabled: boolean; usdcAddress: string | null; disabledReason: string | null };
 };
@@ -114,6 +117,7 @@ export function CreatorPageBody({ page, owner = false, preview = false }: { page
         {page.projectUrl && (
           <Reveal>
             <ProjectCard url={page.projectUrl} name={page.projectName} stats={repo} />
+            {page.readmeIntegration && <ReadmeIntegrationStatus integration={page.readmeIntegration} />}
           </Reveal>
         )}
         {page.bio.trim() && (

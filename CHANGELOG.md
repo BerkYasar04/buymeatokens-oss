@@ -6,8 +6,21 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ## [Unreleased]
 
+### Removed
+
+- Retired branded platform comparisons and their blog post, removed promotional comparison copy and links,
+  and updated search discovery materials to describe the product neutrally ([#171](https://github.com/Renanuya/buymeatokens-oss/issues/171)).
+
 ### Added
 
+- **Analytics share links:** ready-to-copy X and LinkedIn links credit visits to the corresponding source
+  ([#167](https://github.com/Renanuya/buymeatokens-oss/pull/167)).
+- **Automatic README adoption checks:** one hour after completing signup, the minute worker checks the creator's
+  selected project, then their public repositories updated in the preceding two hours. Admin registrations show
+  whether their own link or badge was found and link to the matching repository.
+- **README integration checks:** admins can queue public GitHub repositories, track integration and removal,
+  filter initial outreach candidates and export CSV. Creators can check their saved project from the dashboard;
+  its stored README status appears on their public profile ([#132](https://github.com/Renanuya/buymeatokens-oss/issues/132)).
 - **Atatürk memorial:** `/ataturk` opens with an animated signature, then shows an archival portrait,
   an English quotation and a dedication. The desktop layout fits one screen, with readable scrolling on mobile
   ([#123](https://github.com/Renanuya/buymeatokens-oss/pull/123)).
@@ -137,6 +150,8 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Changed
 
+- **Copy error notifications:** a compact notice in the site palette adds retry and dismiss controls,
+  stays within mobile screens and remains visible above clipped previews.
 - **Discord notifications are cards.** Support and the test message are posted as one Components V2 card: a title,
   numbered supporters with their message and payment time, a divider, a line of details and a *View page* button.
   Missing details are left out rather than failing the message, and if Discord refuses a card the old plain message is
@@ -191,6 +206,11 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- **Clipboard failures:** copy controls announce denied or unavailable clipboard access, allow retrying,
+  and record badge copies only after a successful write ([#164](https://github.com/Renanuya/buymeatokens-oss/pull/164)).
+- Restore the previous PostgreSQL client after production dashboard and creator-page requests exceeded the
+  function time limit. Slow database initialization, migrations and queries now log their stage without SQL,
+  connection URLs or user data.
 - The dashboard header logo now links to the home page, while the Overview tab still opens the dashboard
   ([#128](https://github.com/Renanuya/buymeatokens-oss/issues/128)).
 - **Handles that would hide a page or impersonate someone can't be claimed** (`src/lib/username-rules.ts`):

@@ -32,10 +32,10 @@ describe("creator card text", () => {
 
   it("ends a shortened description on a whole word", () => {
     const bio =
-      "Buy Me a Tokens is an open-source alternative to Buy Me a Coffee, designed for the AI era. I built it because tokens cost money.";
+      "Buy Me a Tokens is an open-source support platform for developers, designed for the AI era. I built it because tokens cost money.";
     const [, line] = cardLines({ projectName: "Buy Me a Tokens", bio });
     // A sentence ends close to the limit: stop there.
-    expect(line).toBe("Buy Me a Tokens is an open-source alternative to Buy Me a Coffee, designed for the AI era.");
+    expect(line).toBe("Buy Me a Tokens is an open-source support platform for developers, designed for the AI era.");
     // Otherwise a whole word and "…".
     expect(wordCut("Small language models running on cheap microcontrollers with almost no memory at all", 50)).toBe(
       "Small language models running on cheap…",
