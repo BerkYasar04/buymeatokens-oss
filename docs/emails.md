@@ -76,8 +76,9 @@ The test message has the same layout with one made-up supporter, headed *Test me
 message, payment time or usable page address is left out of the card rather than failing it. A webhook made in channel
 settings only reads components when the request asks for them, so cards go to `…?with_components=true` with the
 `IS_COMPONENTS_V2` flag (`1 << 15`). If Discord refuses a card with a `400` (it posted nothing), the plain message
-below is sent once instead and `[discord] card refused, sent as plain text` is recorded, so a layout problem never costs
-a notification:
+below is sent once instead, so a layout problem never costs a notification. Its answer decides what is recorded:
+`[discord] card refused, sent as plain text` when it went out, `[discord] card refused, plain text not sent either`
+(with its status) when it didn't, and then the payments are handled like any other failed message:
 
 ```
 **New support on buymeatokens**

@@ -281,6 +281,7 @@ describe("Discord notifications", () => {
     expect(await rows()).toEqual([{ donation_id: id, status: "sent", attempt_count: 1, retry_at: null }]);
     const { rows: ops } = await query("SELECT tag FROM ops_events");
     expect(ops.map((r) => r.tag)).toContain("[discord] card refused, sent as plain text");
+    expect(ops.map((r) => r.tag)).not.toContain("[discord] card refused, plain text not sent either");
   });
 
   it("falls back on nothing but a 400: a 429 or a 5xx is never posted twice", async () => {
@@ -301,6 +302,12 @@ describe("Discord notifications", () => {
     expect(await sendDiscordMessage("maker", T + 2 * MIN)).toBe("failed");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await rows()).toEqual([{ donation_id: id, status: "failed", attempt_count: 1, retry_at: null }]);
+    // The event says the plain message didn't go out either; nothing claims it was sent.
+    const { rows: ops } = await query("SELECT tag, detail FROM ops_events");
+    const tags = ops.map((r) => r.tag);
+    expect(tags).not.toContain("[discord] card refused, sent as plain text");
+    expect(tags).toContain("[discord] card refused, plain text not sent either");
+    expect(ops.find((r) => r.tag === "[discord] card refused, plain text not sent either")?.detail).toContain("status rejected");
   });
 
   it("can't post a payment twice when two workers overlap", async () => {

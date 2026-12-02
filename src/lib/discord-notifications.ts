@@ -11,7 +11,8 @@
 //   costs little and the dashboard still lists the payment.
 // - Supporters' words are untrusted text going to a stranger's community: see discordPayload in discord.ts.
 // - Messages go out as a card (discordCard). If Discord refuses the card with a 400, nothing was posted, so the plain
-//   message is sent once instead and the refusal is recorded: a layout problem must never cost a notification.
+//   message is sent once instead, and the refusal is recorded with what happened to it: a layout problem must never
+//   cost a notification.
 
 import { decrypt, encrypt } from "./crypto";
 import { appUrl } from "./config";
@@ -44,12 +45,17 @@ const BUDGET_MS = 15_000;
 
 export type DiscordResult = "sent" | "skipped" | "failed" | "unknown" | "disabled" | "none";
 
-/** Posts the card, or the plain message once if Discord refuses the card (400: it posted nothing). */
+/**
+ * Posts the card, or the plain message once if Discord refuses the card (400: it posted nothing). The refusal is
+ * recorded after the plain message's answer, so the event says what actually happened to it.
+ */
 async function postNotice(creatorId: string, url: string, card: unknown, plain: unknown): Promise<DiscordOutcome> {
   const outcome = await postToDiscord(url, card, { components: true });
   if (outcome.status !== "rejected" || outcome.code !== 400) return outcome;
-  await recordOpsEvent("[discord] card refused, sent as plain text", [creatorId]);
-  return postToDiscord(url, plain);
+  const fallback = await postToDiscord(url, plain);
+  if (fallback.status === "sent") await recordOpsEvent("[discord] card refused, sent as plain text", [creatorId]);
+  else await recordOpsEvent("[discord] card refused, plain text not sent either", [`status ${fallback.status}`, creatorId]);
+  return fallback;
 }
 
 /** Creators with payments waiting whose last message is older than BATCH_MS. */
