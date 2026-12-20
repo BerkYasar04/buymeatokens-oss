@@ -108,7 +108,7 @@ export function SupportForm({
               className={tile(active)}
             >
               <span className="font-display text-lg font-semibold leading-none tracking-[-0.04em] text-ink">{n}M</span>
-              <span className={`mt-1 text-[11px] font-medium ${active ? "text-iris" : "text-muted"}`}>
+              <span className={`mt-1 text-[11px] font-medium ${active ? "text-iris-ink" : "text-muted"}`}>
                 {formatUsd(supportCents(n))}
               </span>
             </button>
@@ -127,7 +127,7 @@ export function SupportForm({
             />
             {custom && "M"}
           </span>
-          {custom && <span className="mt-1 text-[11px] font-medium text-iris">{formatUsd(amountCents)}</span>}
+          {custom && <span className="mt-1 text-[11px] font-medium text-iris-ink">{formatUsd(amountCents)}</span>}
         </label>
       </div>
 
