@@ -97,7 +97,7 @@ Key modules in `src/lib`:
 | `account-deletion.ts`, `payment-export.ts` | Self-service account deletion and the payment history CSV |
 | `stream-alerts.ts` | Stream alert token (stored as a hash), the feed query and its cursor, the widget's URL options ([stream-alerts.md](stream-alerts.md)) |
 | `ai-draft.ts` | Prompts, provider chain and daily caps for "Write with AI" |
-| `page-visits.ts`, `visit-source.ts`, `visit-client.ts` | Page analytics without cookies: counting visits and support starts with a daily salted mark, where visits come from, and the Analytics tab's numbers |
+| `page-visits.ts`, `visit-source.ts`, `visit-client.ts` | Page analytics without cookies: counting visits and support starts with a daily salted mark, where visits come from, and the Analytics tab's numbers. The browser sends only `{ kind: "view" \| "start", ref: <?ref= tag>, referrer: <referring host> }`, never a page path or query; the same `ref` and `referrer` ride along on support actions. The server checks the types, ignores other fields, and keeps just the source category and domain |
 
 ## Access and pricing rules
 
