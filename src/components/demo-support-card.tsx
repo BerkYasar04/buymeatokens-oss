@@ -21,6 +21,10 @@ const tile = (active: boolean) =>
     active ? "border-iris bg-lilac-soft ring-4 ring-iris/10" : "border-line bg-white hover:border-ink/30"
   }`;
 const START_COUNT = 128;
+/** The bundle the scripted run picks. It is also the amount announced and added to the badge. */
+export const AUTOPLAY_UNITS = THIRD;
+/** The README badge total, in millions of AI tokens, after a demo support of `units`. */
+export const badgeTotalAfter = (total: number, units: number) => total + units;
 // Token tiles that hop out of the button after a "payment" and fly into the README badge:
 // sideways spread of the hop, tilt, start delay.
 const FLY = [
@@ -153,7 +157,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         const to = countRef.current?.getBoundingClientRect();
         if (from && to) setFlight({ x: to.left + to.width / 2 - from.left, y: to.top + to.height / 2 - from.top });
         setStatus("done");
-        setCount((c) => c + amount);
+        setCount((c) => badgeTotalAfter(c, amount));
         if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
           setBurst((b) => b + 1);
           setFlying(true);
@@ -199,6 +203,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         setMessage("");
         setTyping(null);
         setStatus("idle");
+        setCount(START_COUNT);
         setCursor({ at: { x: card.offsetWidth - 30, y: card.offsetHeight + 10 }, visible: false, pressed: false });
       });
       at(t0 + 500, () => moveTo(target(`[data-units="${SECOND}"]`, 0.62)));
@@ -210,7 +215,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
       at(t0 + 2100, () => moveTo(target(`[data-units="${THIRD}"]`, 0.62)));
       at(t0 + 2950, () => {
         press();
-        setUnits(THIRD);
+        setUnits(AUTOPLAY_UNITS);
         play("select");
       });
       at(t0 + 3600, () => moveTo(target("[data-demo-name]", 0.3)));
@@ -234,7 +239,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
         setStatus("pressing");
         play("press");
       });
-      at(noted + 1350, () => pay(5, timers));
+      at(noted + 1350, () => pay(AUTOPLAY_UNITS, timers));
       at(noted + 4150, () => {
         setCursor((c) => ({ ...c, visible: false }));
         setPlayedKey(playKey);
