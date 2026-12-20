@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, type KeyboardEvent } from "react";
 import { BadgeBuilder } from "@/components/badge-builder";
 import type { ReadmeBadgeNotice } from "@/lib/readme-badge";
+import { nextTabIndex } from "@/lib/tab-keys";
 import { WallBuilder } from "@/components/wall-builder";
 import { WebsiteBuilder } from "@/components/website-builder";
 
@@ -46,9 +47,19 @@ export function ReadmeTools({
     return () => window.removeEventListener("hashchange", fromHash);
   }, []);
 
+  // Arrows, Home and End select the tab and move focus to it; the other tabs are skipped by Tab.
+  const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
+    if (e.altKey || e.ctrlKey || e.metaKey) return;
+    const to = nextTabIndex(e.key, TABS.findIndex((t) => t.key === tab), TABS.length);
+    if (to === null) return;
+    e.preventDefault();
+    setTab(TABS[to].key);
+    document.getElementById(`readme-tab-${TABS[to].key}`)?.focus();
+  };
+
   return (
     <div className="mt-3 flex flex-1 flex-col">
-      <div role="tablist" aria-label="Ways to get found" className="flex gap-5 border-b border-line">
+      <div role="tablist" aria-label="Ways to get found" onKeyDown={onKeyDown} className="flex gap-5 border-b border-line">
         {TABS.map((t) => (
           <button
             key={t.key}
@@ -56,7 +67,9 @@ export function ReadmeTools({
             role="tab"
             id={`readme-tab-${t.key}`}
             aria-selected={tab === t.key}
-            aria-controls={`readme-panel-${t.key}`}
+            // Only the open panel is mounted, so only its tab can point at it.
+            aria-controls={tab === t.key ? `readme-panel-${t.key}` : undefined}
+            tabIndex={tab === t.key ? 0 : -1}
             onClick={() => setTab(t.key)}
             className={`-mb-px whitespace-nowrap border-b-2 pb-2.5 text-[13px] font-semibold transition ${
               tab === t.key ? "border-ink text-ink" : "border-transparent text-muted hover:text-ink"
