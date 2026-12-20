@@ -23,7 +23,7 @@ const COLUMNS = [
 ];
 
 const LINK = "text-sm text-white/70 transition hover:text-white";
-const HEADING = "text-sm font-medium text-white/60";
+const HEADING = "text-sm font-semibold text-white";
 
 /**
  * The dark footer of marketing pages: the wordmark, then the payments notice beside three link columns
