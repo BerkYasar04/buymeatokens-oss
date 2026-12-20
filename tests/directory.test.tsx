@@ -42,7 +42,7 @@ import { SiteFooter } from "../src/components/site-footer";
 import { metadata as searchMetadata } from "../src/app/directory/search/page";
 import sitemap from "../src/app/sitemap";
 import { SCHEMA, query } from "../src/lib/db";
-import { CATEGORIES, LANGUAGES, MAX_PAGE, PAGE_SIZE, languageFromGitHub, listDirectory, parseFilters, searchQuery } from "../src/lib/directory";
+import { CATEGORIES, LANGUAGES, MAX_PAGE, PAGE_SIZE, languageFromGitHub, lastPage, listDirectory, parseFilters, searchQuery } from "../src/lib/directory";
 
 type Seed = Partial<{
   username: string; displayName: string; project: string | null; bio: string; listedAt: number | null; category: string | null;
@@ -199,6 +199,76 @@ describe("ordering and pages", () => {
     expect((await listDirectory({ page: "-3" })).filters.page).toBe(1);
     expect(parseFilters({ page: "999" }).page).toBe(MAX_PAGE);
     expect((await listDirectory({ page: String(MAX_PAGE) })).hasNext).toBe(false);
+  });
+});
+
+describe("a page past the last one", () => {
+  const seed = async (count: number, extra: Seed = {}) => {
+    for (let i = 0; i < count; i++) await creator({ listedAt: 10_000 + i, ...extra });
+  };
+  const html = async (input: Parameters<typeof listDirectory>[0]) => renderToStaticMarkup(<DirectoryView result={await listDirectory(input)} />);
+
+  it("computes the last page from a count, within 1 and the cap", () => {
+    expect([0, 1, PAGE_SIZE, PAGE_SIZE + 1, PAGE_SIZE * MAX_PAGE, PAGE_SIZE * MAX_PAGE + 1].map(lastPage)).toEqual([1, 1, 1, 2, MAX_PAGE, MAX_PAGE]);
+  });
+
+  it("shows the last page, with its rows and its Previous link, when there are no filters", async () => {
+    await seed(PAGE_SIZE + 1);
+    const result = await listDirectory({ page: "5" });
+    expect(result.filters.page).toBe(2);
+    expect(result.entries).toHaveLength(1);
+    expect(result.hasNext).toBe(false);
+    const out = await html({ page: "5" });
+    expect(out).not.toContain("No projects");
+    expect(out).toContain('href="/maker1"');
+    expect(out).toContain("Previous");
+    expect(out).not.toContain("Next");
+    expect(await listDirectory({ page: "999" })).toEqual(await listDirectory({ page: "2" }));
+  });
+
+  it("keeps the search and the filters, and uses the last page of the filtered set", async () => {
+    await seed(PAGE_SIZE + 1, { category: "Web", language: "Go", project: "Engine" });
+    await seed(PAGE_SIZE * 2, { category: "Data", project: "Engine" });
+    const filters = { q: "engine", category: "Web", language: "Go" };
+    const clamped = await listDirectory({ ...filters, page: "7" });
+    expect(clamped.filters).toMatchObject({ ...filters, page: 2 });
+    expect(clamped.entries).toHaveLength(1);
+    expect(await names({ ...filters, page: "7" })).toEqual(await names({ ...filters, page: "2" }));
+    const out = await html({ ...filters, page: "7" });
+    expect(out).toContain('href="/directory/search?q=engine&amp;category=Web&amp;language=Go"');
+    expect(out).not.toContain("No projects");
+    // Only the category: its last page is the 3rd (49 rows).
+    expect((await listDirectory({ category: "Data", page: "9" })).filters.page).toBe(2);
+  });
+
+  it("stays the same on the last page itself, and on page 1", async () => {
+    await seed(PAGE_SIZE + 1);
+    const last = await listDirectory({ page: "2" });
+    expect(last.filters.page).toBe(2);
+    expect(last.entries).toHaveLength(1);
+    expect((await listDirectory({ page: "1" })).entries).toHaveLength(PAGE_SIZE);
+    expect((await listDirectory({ page: "1" })).hasNext).toBe(true);
+  });
+
+  it("is empty only when nothing matches, and then it is page 1", async () => {
+    expect(await listDirectory({ page: "1" })).toMatchObject({ entries: [], hasNext: false, filters: { page: 1 } });
+    expect(await listDirectory({ page: "3" })).toMatchObject({ entries: [], hasNext: false, filters: { page: 1 } });
+    expect(await html({ page: "3" })).toContain("No projects listed yet.");
+    await seed(PAGE_SIZE + 1);
+    const none = { q: "nothing-like-this", page: "3" };
+    expect(await listDirectory(none)).toMatchObject({ entries: [], hasNext: false, filters: { q: "nothing-like-this", page: 1 } });
+    const out = await html(none);
+    expect(out).toContain("No projects match.");
+    expect(out).not.toContain("Previous");
+    expect(await listDirectory({ category: "Games", page: "4" })).toMatchObject({ entries: [], filters: { page: 1 } });
+    expect((await listDirectory({ q: "%%", page: "3" })).filters.page).toBe(1);
+  });
+
+  it("treats a page that is not a number as page 1 and a huge one as the cap", async () => {
+    await seed(PAGE_SIZE + 1);
+    for (const page of ["abc", "0", "-3", "1.5", "1000", "99999", ""]) expect((await listDirectory({ page })).filters.page).toBe(1);
+    expect((await listDirectory({ page: "999" })).filters.page).toBe(2);
+    expect((await listDirectory({ page: ["4", "2"] })).filters.page).toBe(2);
   });
 });
 
