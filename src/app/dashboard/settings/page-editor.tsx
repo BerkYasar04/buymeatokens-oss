@@ -19,7 +19,7 @@ import {
 import { ReadmeQuickAdd } from "@/components/readme-quick-add";
 import { shortName } from "@/lib/format";
 import type { RepoStats, RepoSuggestion } from "@/lib/github";
-import { draftPage, pageShowsSave, type PageDraft, type SavedChanges } from "@/lib/page-draft";
+import { draftPage, keptName, nameBase, pageShowsSave, settleSave, type PageDraft, type SavedChanges } from "@/lib/page-draft";
 import { githubRepo, hasProjectNameText, normalizeProjectUrl, type GoalPeriod } from "@/lib/profile";
 import { DISPLAY_NAME_MAX_LENGTH, parseProfileForm } from "@/lib/profile-form";
 import type { ReadmeBadgeNotice } from "@/lib/readme-badge";
@@ -531,7 +531,7 @@ function NameEditor({ saved, current, content, onDraft }: { saved: string; curre
     setValue(current);
     setEditing(true);
   };
-  const keep = (name: string) => onDraft({ name: name.trim() && name.trim() !== saved ? name : undefined });
+  const keep = (name: string) => onDraft({ name: keptName(name, saved) });
   const finish = () => {
     // An empty name can't be saved, so it goes back to what's saved.
     keep(value.trim() ? value : saved);
@@ -890,6 +890,9 @@ export function PageEditor({
   const [saving, startSaving] = useTransition();
   // A save that went through, until the page from the server shows it.
   const [landing, setLanding] = useState<SavedChanges | null>(null);
+  // What a save took from the page when Save was pressed, from then until the page shows it: each changed part's form,
+  // the name and the photo. What is typed or picked after is measured against this, not against what was saved.
+  const [sending, setSending] = useState<{ sent: Partial<Record<FieldPart, string>>; name: string; photo: Blob | null } | null>(null);
   const busy = saving || landing !== null;
   // Bumped to start every form again from what's saved (after Save or Discard); per part for Undo.
   const [generation, setGeneration] = useState(0);
@@ -1052,11 +1055,24 @@ export function PageEditor({
   // The unsaved values stay on the page until the saved page arrives showing them, then the editor starts over from
   // it, so nothing flashes back to how it was. If the page is slow to come, the editor starts over anyway.
   useEffect(() => {
-    if (!landing) return;
+    if (!landing || !sending) return;
     const settle = () => {
+      const revisions = [...forms.current].map(([part, f]) => ({ part, key: KEY[part], first: f.first, now: formValues(f.form), sent: sending.sent[part] }));
+      const result = settleSave(draft, revisions, { sent: sending.name, typed: draft.name }, { sent: sending.photo, now: photo?.blob ?? null });
       setLanding(null);
-      startOver();
-      setDone(true);
+      setSending(null);
+      if (!result.unsaved) {
+        startOver();
+        setDone(true);
+        return;
+      }
+      // Something was typed while saving: only what was sent is put away; the rest stays, unsaved.
+      setDraft(result.draft);
+      if (!result.keepPhoto) setPhoto(null);
+      setOpen((current) => current.filter((part) => !result.cleared.includes(part)));
+      setResets((current) => ({ ...current, ...Object.fromEntries(result.cleared.map((part) => [part, (current[part] ?? 0) + 1])) }));
+      for (const part of result.rebased) forms.current.get(part)!.first = sending.sent[part]!;
+      setInputs((n) => n + 1);
     };
     if (pageShowsSave(saved, landing)) {
       settle();
@@ -1064,7 +1080,8 @@ export function PageEditor({
     }
     const timer = setTimeout(settle, 5000);
     return () => clearTimeout(timer);
-  }, [saved, landing]);
+    // `draft` and `photo` too, so a late settle merges with what was typed or picked while waiting, not with older ones.
+  }, [saved, landing, sending, draft, photo]);
 
   const save = () => {
     if (busy) return;
@@ -1085,10 +1102,15 @@ export function PageEditor({
       return;
     }
     const profile = new FormData();
-    for (const part of changedForms) for (const [name, value] of new FormData(forms.current.get(part)!.form)) profile.append(name, value);
+    const sent: Partial<Record<FieldPart, string>> = {};
+    for (const part of changedForms) {
+      sent[part] = formValues(forms.current.get(part)!.form);
+      for (const [name, value] of new FormData(forms.current.get(part)!.form)) profile.append(name, value);
+    }
     if (nameChanged) profile.set("displayName", draft.name!.trim());
     const parsed = parseProfileForm(profile);
     const update = "update" in parsed ? parsed.update : {};
+    setSending({ sent, name: nameChanged ? draft.name!.trim() : saved.name, photo: photo?.blob ?? null });
 
     startSaving(async () => {
       setNote(null);
@@ -1101,6 +1123,7 @@ export function PageEditor({
           if ("error" in answer) {
             setPhotoError(answer.error);
             setNote("Your photo couldn't be saved.");
+            setSending(null);
             return;
           }
           // Kept as uploaded, so trying again after a problem below doesn't upload it twice. Loaded before the page
@@ -1114,12 +1137,14 @@ export function PageEditor({
           const answer = await updateProfileAction({}, profile);
           if (answer.error) {
             setNote(answer.error);
+            setSending(null);
             return;
           }
         }
         setLanding({ update, avatarUrl: stored });
       } catch {
         setNote("We couldn't save just now. Try again.");
+        setSending(null);
       }
     });
   };
@@ -1145,7 +1170,7 @@ export function PageEditor({
               }}
             />
           );
-        if (part === "name") return <NameEditor saved={saved.name} current={page.name} content={content} onDraft={update} />;
+        if (part === "name") return <NameEditor saved={nameBase(saved.name, sending !== null)} current={page.name} content={content} onDraft={update} />;
         const title =
           part === "about" || part === "token-use"
             ? { text: TITLES[part], real: true }

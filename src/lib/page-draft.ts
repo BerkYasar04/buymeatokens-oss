@@ -74,3 +74,51 @@ export function pageShowsSave(page: CreatorPageModel, changes: SavedChanges): bo
     (u.socials === undefined || sortedSocials(page.socials) === sortedSocials(u.socials))
   );
 }
+
+/** One part's form as the editor holds it: as it opened, as it reads now, and as the save sent it (a part the save didn't send has no `sent`). */
+export type FormRevision<P extends string = string> = { part: P; key: keyof PageDraft; first: string; now: string; sent?: string };
+
+/** What the editor's name draft holds for a name typed against `base`: nothing when it is empty or is `base` itself. */
+export function keptName(typed: string, base: string): string | undefined {
+  return typed.trim() && typed.trim() !== base ? typed : undefined;
+}
+
+/**
+ * What a typed name is compared with by `keptName`: the saved name, or nothing while a save is on its way. Typing the
+ * old saved name again after sending a new one is a change to save, so it stays a draft, and `settleSave` sorts it
+ * against what was sent once the response is in.
+ */
+export const nameBase = (saved: string, saving: boolean): string => (saving ? "" : saved);
+
+/**
+ * Merges a save's response with what is on the page by now. A part whose fields still read as they were sent is saved
+ * and goes back to the saved page; one edited since stays as typed, unsaved, measured from what was sent. `name` is the
+ * name the save sent and the name draft as it is now; `photo` is the photo the save sent (none for a text-only save)
+ * and the one picked now: a different one stays picked, unsaved.
+ */
+export function settleSave<P extends string>(
+  draft: PageDraft,
+  forms: FormRevision<P>[],
+  name: { sent: string; typed: string | undefined },
+  photo: { sent: unknown; now: unknown } = { sent: null, now: null },
+): { draft: PageDraft; cleared: P[]; rebased: P[]; keepPhoto: boolean; unsaved: boolean } {
+  const next = { ...draft };
+  const cleared: P[] = [];
+  const rebased: P[] = [];
+  const keepPhoto = photo.now !== null && photo.now !== photo.sent;
+  let unsaved = keepPhoto;
+  for (const { part, key, first, now, sent } of forms) {
+    if (sent === undefined) unsaved ||= now !== first;
+    else if (now === sent) {
+      delete next[key];
+      cleared.push(part);
+    } else {
+      rebased.push(part);
+      unsaved = true;
+    }
+  }
+  const typed = name.typed?.trim();
+  if (typed === name.sent) delete next.name;
+  else if (typed) unsaved = true;
+  return { draft: next, cleared, rebased, keepPhoto, unsaved };
+}
