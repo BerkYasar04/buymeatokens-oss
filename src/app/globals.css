@@ -17,6 +17,10 @@
   --font-display: var(--font-inter-tight), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
   --font-mono: var(--font-mono-jb), ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Corners of code in Markdown prose (.profile-markdown, .blog-prose): inline `code` and fenced blocks. */
+  --radius-code-inline: 5px;
+  --radius-code-block: 12px;
+
   /* Landing collage: cards drift up and down a little. */
   @keyframes float {
     from {
@@ -219,8 +223,8 @@ body {
 .profile-markdown ol { list-style-type: decimal; }
 .profile-markdown li + li { margin-top: 0.25em; }
 .profile-markdown blockquote { margin: 0.75em 0; border-left: 3px solid var(--color-lilac); padding-left: 1em; }
-.profile-markdown code { border-radius: 4px; background: var(--color-lilac-soft); padding: 0.1em 0.3em; font-size: 0.85em; }
-.profile-markdown pre { margin: 0.75em 0; overflow-x: auto; border-radius: 8px; background: var(--color-paper); padding: 1em; }
+.profile-markdown code { border-radius: var(--radius-code-inline); background: var(--color-lilac-soft); padding: 0.1em 0.3em; font-size: 0.85em; }
+.profile-markdown pre { margin: 0.75em 0; overflow-x: auto; border-radius: var(--radius-code-block); background: var(--color-paper); padding: 1em; }
 .profile-markdown pre code { background: none; padding: 0; }
 .profile-markdown hr { margin: 1em 0; border-color: var(--color-line); }
 
@@ -407,7 +411,7 @@ html[data-auth="in"] .auth-in { display: contents; }
 .blog-prose blockquote > :first-child { margin-top: 0; }
 .blog-prose blockquote > :last-child { margin-bottom: 0; }
 .blog-prose code {
-  border-radius: 5px;
+  border-radius: var(--radius-code-inline);
   background: var(--color-lilac-soft);
   padding: 0.12em 0.35em;
   font-family: var(--font-mono);
@@ -417,7 +421,7 @@ html[data-auth="in"] .auth-in { display: contents; }
 .blog-prose pre {
   margin: 1.5em 0;
   overflow-x: auto;
-  border-radius: 14px;
+  border-radius: var(--radius-code-block);
   background: var(--color-coal);
   padding: 1.1em 1.25em;
   font-size: 14px;
@@ -440,7 +444,7 @@ html[data-auth="in"] .auth-in { display: contents; }
 @media (max-width: 640px) {
   .blog-prose { font-size: 16px; }
   .blog-prose h2 { font-size: 1.45em; }
-  .blog-prose pre { margin-left: -0.25rem; margin-right: -0.25rem; border-radius: 12px; font-size: 13px; }
+  .blog-prose pre { margin-left: -0.25rem; margin-right: -0.25rem; font-size: 13px; }
 }
 
 /* Guided setup (src/app/onboarding). A step's blocks rise in one after another; the step icon pops and draws in. */
