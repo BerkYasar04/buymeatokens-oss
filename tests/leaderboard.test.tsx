@@ -237,6 +237,20 @@ describe("with nothing to rank", () => {
     expect(home).toContain(">@none<");
   });
 
+  it("styles the ranked and the unranked list with the same wrapper and row classes", async () => {
+    await creator("one");
+    await paid("one", 1, HOUR); // far outside the daily window: lifetime ranks it, daily falls back to picks
+    const classes = async (period: Parameters<typeof topCreators>[0], tag: "ol" | "ul") => {
+      const html = renderToStaticMarkup(await Board({ period }));
+      const list = html.match(new RegExp(`<${tag} class="([^"]*)"`))?.[1];
+      const row = html.match(/<a [^>]*href="\/one"[^>]*>/)?.[0].match(/class="([^"]*)"/)?.[1];
+      expect(list).toBeTruthy();
+      expect(row).toBeTruthy();
+      return [list!.replace(/mt-\d+ /, ""), row!.replace(/^group /, "")];
+    };
+    expect(await classes("daily", "ul")).toEqual(await classes("lifetime", "ol"));
+  });
+
   it("gives the home page the top of the board, or makers to discover, or nothing", async () => {
     expect(await MostSupported()).toBeNull();
 

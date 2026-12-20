@@ -13,6 +13,12 @@ const TABS: { period: Period; label: string; href: string; window: string }[] = 
   { period: "lifetime", label: "All time", href: "/leaderboard", window: "all time" },
 ];
 
+// Shared by the ranked and the unranked list. The wrapper's 1px border leaves its inner corners 1px tighter than
+// rounded-2xl, so the first and last row fills round to that radius. The focus ring is drawn inside the row (negative
+// offset), so it follows those corners and is never cut off by the border.
+const LIST = "divide-y divide-line rounded-2xl border border-line bg-white [&>li:first-child>a]:rounded-t-[calc(var(--radius-2xl)-1px)] [&>li:last-child>a]:rounded-b-[calc(var(--radius-2xl)-1px)]";
+const ROW = "flex items-center gap-4 p-4 transition hover:bg-lilac-soft focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-iris sm:px-5";
+
 /** One leaderboard view. Pages render it statically and revalidate every few minutes (see their `revalidate`). */
 export async function Board({ period }: { period: Period }) {
   // Like the home page: with the database unreachable (a build, an outage) the board is simply empty. Reported, so
@@ -59,10 +65,10 @@ export async function Board({ period }: { period: Period }) {
               {period === "lifetime" ? "No support on the board yet." : `No support in ${tab.window} yet.`} Some projects to
               discover:
             </p>
-            <ul className="mt-4 divide-y divide-line rounded-2xl border border-line bg-white">
+            <ul className={`mt-4 ${LIST}`}>
               {picks.map((p) => (
                 <li key={p.username}>
-                  <Link href={`/${p.username}`} className="group flex items-center gap-4 p-4 transition hover:bg-lilac-soft sm:px-5">
+                  <Link href={`/${p.username}`} className={`group ${ROW}`}>
                     <Avatar name={p.displayName || p.username} url={p.avatarUrl} className="size-11 text-sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink">{p.displayName || p.username}</span>
@@ -106,10 +112,10 @@ export async function Board({ period }: { period: Period }) {
             </div>
           </div>
         ) : (
-          <ol className="mt-8 divide-y divide-line rounded-2xl border border-line bg-white">
+          <ol className={`mt-8 ${LIST}`}>
             {entries.map((e) => (
               <li key={e.username}>
-                <Link href={`/${e.username}`} className="flex items-center gap-4 p-4 transition hover:bg-lilac-soft sm:px-5">
+                <Link href={`/${e.username}`} className={ROW}>
                   <span className="w-7 shrink-0 text-right font-mono text-sm tabular-nums text-muted">{e.rank}</span>
                   <Avatar name={e.displayName || e.username} url={e.avatarUrl} className="size-11 text-sm" />
                   <span className="min-w-0 flex-1">
