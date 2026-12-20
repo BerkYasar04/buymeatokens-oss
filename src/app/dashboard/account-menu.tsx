@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { logout } from "@/app/actions/auth";
 import { Avatar } from "@/components/avatar";
 import { Glyph, type GlyphName } from "@/components/glyph";
@@ -22,17 +22,23 @@ function Item({ href, icon, children, onPick }: { href: string; icon: GlyphName;
   );
 }
 
-/** The creator's avatar; opens a small menu with their page, settings, the community Discord and log out. */
+/** The creator's avatar; discloses a small panel with their page, settings, the community Discord and log out. */
 export function AccountMenu({ name, username, avatarUrl }: { name: string; username: string; avatarUrl: string | null }) {
   const [open, setOpen] = useState(false);
   const root = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panelId = useId();
 
   useEffect(() => {
     if (!open) return;
     const onPointer = (e: PointerEvent) => {
       if (!root.current?.contains(e.target as Node)) setOpen(false);
     };
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      trigger.current?.focus();
+    };
     document.addEventListener("pointerdown", onPointer);
     document.addEventListener("keydown", onKey);
     return () => {
@@ -43,11 +49,18 @@ export function AccountMenu({ name, username, avatarUrl }: { name: string; usern
 
   const close = () => setOpen(false);
   return (
-    <div ref={root} className="relative">
+    // Tabbing out of the panel closes it; a null relatedTarget (outside click, window blur) is left to the pointer handler.
+    <div
+      ref={root}
+      onBlur={(e) => e.relatedTarget instanceof Node && !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}
+      className="relative"
+    >
       <button
+        ref={trigger}
         type="button"
-        aria-haspopup="menu"
+        aria-label={`Account menu, ${name}`}
         aria-expanded={open}
+        aria-controls={panelId}
         onClick={() => setOpen((o) => !o)}
         className={`flex items-center gap-2 rounded-full border bg-white py-1 pl-1 pr-2.5 transition ${
           open ? "border-ink/30" : "border-line hover:border-ink/30"
@@ -58,7 +71,7 @@ export function AccountMenu({ name, username, avatarUrl }: { name: string; usern
         <Glyph name="chevron-down" strokeWidth={2} className={`size-3.5 text-muted transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
       </button>
       <div
-        role="menu"
+        id={panelId}
         inert={!open}
         className={`absolute right-0 top-[calc(100%+8px)] z-30 w-64 origin-top-right rounded-2xl border border-line bg-white p-1.5 shadow-[0_24px_50px_-20px_rgba(28,28,30,0.35)] transition duration-150 ${
           open ? "scale-100 opacity-100" : "pointer-events-none scale-95 opacity-0"
