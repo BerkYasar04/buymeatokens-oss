@@ -1,9 +1,10 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
-import { FormMessage, Message, type ActionState } from "@/components/form-message";
+import { useActionState, useState } from "react";
+import { FormMessage, type ActionState } from "@/components/form-message";
 import { Spinner } from "@/components/glyph";
 import { SubmitButton } from "@/components/submit-button";
+import { AvailabilityLine, useAvailabilityCheck } from "@/components/use-availability-check";
 import { useFreshAnswer } from "@/components/use-fresh-answer";
 import { changeHandleAction, checkHandleAction } from "../actions";
 
@@ -30,25 +31,10 @@ export function HandleCard({
   const { answer, onInput } = useFreshAnswer(state);
   const [username, setUsername] = useState("");
   const [confirmed, setConfirmed] = useState(false);
-  const [check, setCheck] = useState<{ value: string; available: boolean; message: string } | null>(null);
   const value = username.trim().toLowerCase();
 
-  useEffect(() => {
-    if (!value || nextChange) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      checkHandleAction(value)
-        .then((result) => live && setCheck({ value, ...result }))
-        .catch(() => {});
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [value, nextChange]);
-
-  const status = check && check.value === value ? check : null;
-  const taken = Boolean(status && !status.available);
+  const { status, retry } = useAvailabilityCheck(checkHandleAction, value, !nextChange);
+  const taken = Boolean(status && !status.failed && !status.available);
 
   return (
     <div className="space-y-4">
@@ -106,12 +92,8 @@ export function HandleCard({
             <div id="new-username-status" aria-live="polite" className="mt-2 min-h-5">
               {!value ? (
                 <p className="text-[13px] leading-5 text-muted">Letters, numbers and dashes.</p>
-              ) : !status ? (
-                <p className="text-[13px] leading-5 text-muted">Checking…</p>
-              ) : status.available ? (
-                <Message tone="success">It&apos;s available.</Message>
               ) : (
-                <Message>{status.message}</Message>
+                <AvailabilityLine status={status} retry={retry} inputId="new-username" />
               )}
             </div>
           </div>
@@ -131,7 +113,7 @@ export function HandleCard({
             </label>
             <FormMessage state={answer} className="mt-2" />
           </div>
-          <SubmitButton disabled={!confirmed || !status?.available} pendingText="Changing…" className="btn-dark">
+          <SubmitButton disabled={!confirmed || !status || status.failed || !status.available} pendingText="Changing…" className="btn-dark">
             Change address
           </SubmitButton>
         </form>

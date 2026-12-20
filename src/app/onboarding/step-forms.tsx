@@ -7,8 +7,9 @@ import { PaypalEmailForm } from "@/app/dashboard/stripe/paypal-form";
 import { StripeKeyForm } from "@/app/dashboard/stripe/stripe-key-form";
 import { UsdcAddressForm } from "@/app/dashboard/stripe/usdc-form";
 import { ConsentFields, type ConsentDocuments } from "@/components/consent-fields";
-import { FormMessage, Message, type ActionState } from "@/components/form-message";
+import { FormMessage, type ActionState } from "@/components/form-message";
 import { CreatorPaymentNotice } from "@/components/payment-notices";
+import { AvailabilityLine, useAvailabilityCheck } from "@/components/use-availability-check";
 import { useFreshAnswer } from "@/components/use-fresh-answer";
 import { Glyph, PaymentMark, SolidGlyph, Spinner } from "@/components/glyph";
 import { CheckDot } from "@/components/icons";
@@ -137,25 +138,10 @@ export function NameStep({
   const usernameInput = useRef<HTMLInputElement>(null);
   const [consentReady, setConsentReady] = useState(false);
   const [name, setName] = useState(displayName);
-  const [check, setCheck] = useState<{ value: string; available: boolean; message: string } | null>(null);
   const value = username.trim().toLowerCase();
 
-  useEffect(() => {
-    if (claimed || !value) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      checkUsernameAction(value)
-        .then((result) => live && setCheck({ value, ...result }))
-        .catch(() => {});
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [claimed, value]);
-
-  const status = check && check.value === value ? check : null;
-  const taken = Boolean(status && !status.available);
+  const { status, retry } = useAvailabilityCheck(checkUsernameAction, value, !claimed);
+  const taken = Boolean(status && !status.failed && !status.available);
 
   return (
     <form action={action} onInput={onInput} className="stagger mt-8 space-y-6">
@@ -225,13 +211,7 @@ export function NameStep({
               </span>
             </div>
             <div id="username-status" aria-live="polite" className={value ? "mt-2" : "sr-only"}>
-              {!value ? null : !status ? (
-                <p className="text-[13px] leading-5 text-muted">Checking…</p>
-              ) : status.available ? (
-                <Message tone="success">It&apos;s available.</Message>
-              ) : (
-                <Message>{status.message}</Message>
-              )}
+              {value ? <AvailabilityLine status={status} retry={retry} inputId="username" /> : null}
             </div>
           </>
         )}
