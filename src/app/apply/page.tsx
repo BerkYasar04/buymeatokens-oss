@@ -7,6 +7,7 @@ import { AppHeader } from "@/components/app-header";
 import { LegalFooter } from "@/components/legal-footer";
 import { accessCopy } from "@/lib/access-copy";
 import { Avatar } from "@/components/avatar";
+import { GithubSignInNote } from "@/components/github-sign-in-note";
 import { ArrowUpRight, GitHubIcon } from "@/components/icons";
 import { homePathFor, hasAccess, signupsGated } from "@/lib/access";
 import {
@@ -86,7 +87,7 @@ function defaultsFrom(application: Application | null, fallbackEmail = "") {
 function StartPage({ referrer }: { referrer: User | null }) {
   const copy = accessCopy();
   const steps = [
-    "Continue with GitHub (we only read your public profile).",
+    "Continue with GitHub.",
     "Pick your page name and the project people will support.",
     "Choose how you get paid. The rest of your page can wait.",
   ];
@@ -123,6 +124,7 @@ function StartPage({ referrer }: { referrer: User | null }) {
               </li>
             ))}
           </ol>
+          <GithubSignInNote />
           <a
             href={githubConfigured() ? "/api/auth/github" : "/login"}
             className="btn-dark w-full justify-between py-4 pl-6 pr-5 max-[360px]:gap-2 max-[360px]:px-4"
@@ -179,8 +181,9 @@ function StatusView({
                     guest && login ? ` Then you just log in with GitHub as @${login}.` : ""
                   }`}
           </p>
+          {guest && status === "approved" && <GithubSignInNote className="mt-8 max-w-md" />}
           {guest && status === "approved" && (
-            <a href={signInHref} className="btn-dark mt-8 inline-flex gap-8 py-4 pl-6 pr-5">
+            <a href={signInHref} className="btn-dark mt-3 inline-flex gap-8 py-4 pl-6 pr-5">
               <span className="inline-flex items-center gap-3">
                 <GitHubIcon />
                 Log in with GitHub

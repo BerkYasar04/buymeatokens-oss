@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { homePathFor, signupsGated } from "@/lib/access";
 import { AppHeader } from "@/components/app-header";
 import { Message } from "@/components/form-message";
+import { GithubSignInNote } from "@/components/github-sign-in-note";
 import { ArrowUpRight, GitHubIcon } from "@/components/icons";
 import { LegalFooter } from "@/components/legal-footer";
 import { SignedInHint } from "@/components/signed-in";
@@ -73,6 +74,7 @@ export default async function LoginPage({
 
           {github ? (
             <div className="space-y-3">
+              <GithubSignInNote />
               <a href="/api/auth/github" className="btn-dark w-full justify-between py-4 pl-6 pr-5">
                 <span className="inline-flex items-center gap-3">
                   <GitHubIcon />
@@ -80,9 +82,6 @@ export default async function LoginPage({
                 </span>
                 <ArrowUpRight />
               </a>
-              <p className="text-xs leading-relaxed text-muted">
-                We collect your verified GitHub email to contact you about your account and buymeatokens updates.
-              </p>
             </div>
           ) : (
             <p className="card px-4 py-3.5 text-sm text-muted">
