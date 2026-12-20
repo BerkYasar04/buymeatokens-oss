@@ -140,7 +140,7 @@ export function SupportForm({
           aria-label="Your name"
           className="field"
         />
-        <div className="relative">
+        <div>
           <textarea
             value={message}
             onChange={(e) => setMessage(e.target.value)}
@@ -148,13 +148,11 @@ export function SupportForm({
             rows={3}
             placeholder={`Say something nice to ${firstName}`}
             aria-label="Message"
-            className="field resize-none pb-6"
+            className="field resize-none" 
           />
-          {message && (
-            <span className="pointer-events-none absolute bottom-2 right-3 text-[11px] tabular-nums text-muted">
-              {message.length}/{MESSAGE_MAX}
-            </span>
-          )}
+          <span className="mt-1 block text-right text-[11px] tabular-nums text-muted">
+            {message.length}/{MESSAGE_MAX}
+          </span>
         </div>
       </div>
 
