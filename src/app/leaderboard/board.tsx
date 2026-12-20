@@ -66,7 +66,7 @@ export async function Board({ period }: { period: Period }) {
                     <Avatar name={p.displayName || p.username} url={p.avatarUrl} className="size-11 text-sm" />
                     <span className="min-w-0 flex-1">
                       <span className="block truncate font-semibold text-ink">{p.displayName || p.username}</span>
-                      <span className="block truncate text-[13px] text-muted">@{p.username}</span>
+                      <span className="block truncate text-[13px] text-muted">{`${p.projectName ? `${p.projectName} · ` : ""}@${p.username}`}</span>
                     </span>
                     <ArrowUpRight className="size-3.5 shrink-0 text-muted transition group-hover:text-ink" />
                   </Link>
