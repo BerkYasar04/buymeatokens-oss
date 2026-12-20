@@ -1,4 +1,4 @@
-import { goalBadge, renderBadge, supportersBadge } from "@/lib/badge";
+import { TEST_MARK, goalBadge, renderBadge, supportersBadge } from "@/lib/badge";
 import { parseBadgeStyle, parseBadgeTheme } from "@/lib/badge-options";
 import { getStats, unitsSince } from "@/lib/donations";
 import { formatTokens } from "@/lib/format";
@@ -16,21 +16,23 @@ export async function GET(req: Request, { params }: { params: Promise<{ username
   const style = parseBadgeStyle(search.get("style"));
   const theme = parseBadgeTheme(search.get("theme"));
   const creator = await getUserByUsername(username);
-  const stats = creator?.username ? await getStats(creator.id, creator.stripeMode ?? "live") : null;
-  const count = stats && stats.units > 0 ? `${formatTokens(stats.units)} tokens` : null;
+  const mode = creator?.stripeMode ?? "live";
+  const test = mode === "test";
+  const stats = creator?.username ? await getStats(creator.id, mode) : null;
+  const count = stats && stats.units > 0 ? `${test ? TEST_MARK : ""}${formatTokens(stats.units)} tokens` : null;
 
   let svg: string;
   if (style === "goal") {
     const goal =
       creator && creator.goalUnits !== null && creator.goalStartedAt !== null
-        ? { id: creator.id, mode: creator.stripeMode ?? "live", units: creator.goalUnits, startedAt: creator.goalStartedAt }
+        ? { id: creator.id, mode, units: creator.goalUnits, startedAt: creator.goalStartedAt }
         : null;
     const reached = goal ? await unitsSince(goal.id, goal.mode, goal.startedAt) : 0;
-    svg = goalBadge(reached, goal?.units ?? 0, theme, count);
+    svg = goalBadge(reached, goal?.units ?? 0, theme, count, test);
   } else if (style === "supporters") {
-    svg = supportersBadge(stats?.supporters ?? 0, theme);
+    svg = supportersBadge(stats?.supporters ?? 0, theme, test);
   } else {
-    svg = renderBadge(count, style, theme);
+    svg = renderBadge(count, style, theme, test);
   }
 
   return new Response(svg, {

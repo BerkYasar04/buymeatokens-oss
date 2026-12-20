@@ -230,6 +230,51 @@ describe("support emails", () => {
     expect(mail.text).toContain("This was a test-mode payment, so no real money moved.");
     expect(mail.text).toContain("via card");
   });
+
+  it("counts a mixed batch from its live payments and reports test payments separately", async () => {
+    const at = ledgerAt + MIN;
+    await paid({ at, name: "Grace", cents: 500, method: "stripe" });
+    await paid({ at: at + 1, name: "Tester", cents: 1000, mode: "test", method: "stripe" });
+
+    await processSupportEmails(at + MIN);
+    expect(mocks.deliver).toHaveBeenCalledTimes(1);
+    const mail = mocks.deliver.mock.calls[0][0];
+    expect(mail.subject).toBe("Grace bought you 1M tokens");
+    expect(mail.text).toContain("Grace supported your page with $5 via card.");
+    expect(mail.text).toContain("This batch also had 1 test-mode payment worth $10. Test payments are not counted above and no real money moved.");
+    expect(mail.text).toContain("+$10  Tester (2M tokens, card, test)");
+    expect(mail.text).not.toContain("$15");
+    expect(mail.text).not.toContain("3M tokens");
+    expect((await notes()).map((n) => n.status)).toEqual(["sent", "sent"]);
+  });
+
+  it("totals a test-only batch as test support", async () => {
+    const at = ledgerAt + MIN;
+    await paid({ at, name: "Grace", cents: 500, mode: "test" });
+    await paid({ at: at + 1, name: "Linus", cents: 1000, mode: "test" });
+
+    await processSupportEmails(at + MIN);
+    const mail = mocks.deliver.mock.calls[0][0];
+    expect(mail.subject).toBe("[Test] 2 supporters bought you 3M tokens");
+    expect(mail.text).toContain("2 people supported your page, $15 in all.");
+    expect(mail.text).toContain("no real money moved");
+    expect(mail.text).not.toContain("also had");
+  });
+
+  it("sends a retried mixed batch with the same idempotency key and totals", async () => {
+    mocks.deliver.mockResolvedValueOnce({ status: "rejected" });
+    const at = ledgerAt + MIN;
+    await paid({ at, cents: 500 });
+    await paid({ at: at + 1, cents: 1000, mode: "test" });
+
+    await processSupportEmails(at + MIN);
+    await processSupportEmails(at + 7 * MIN);
+    expect(mocks.deliver).toHaveBeenCalledTimes(2);
+    const [first, second] = mocks.deliver.mock.calls.map((c) => c[0]);
+    expect(second.idempotencyKey).toBe(first.idempotencyKey);
+    expect(second.subject).toBe(first.subject);
+    expect(second.text).not.toContain("$15");
+  });
 });
 
 describe("support email content", () => {
@@ -251,6 +296,18 @@ describe("support email content", () => {
     expect(cleanName("   ")).toBe("");
     const { subject } = supportEmail({ displayName: "", username: "ada" }, [{ ...item, supporterName: "", message: "" }]);
     expect(subject).toBe("Someone bought you 1M tokens");
+  });
+
+  it("keeps test payments out of live totals in the HTML too, and lists live ones first", () => {
+    const test = { ...item, test: true, amountCents: 900, units: 2 };
+    const { html, subject } = supportEmail({ displayName: "Ada", username: "ada" }, [
+      { ...test, supporterName: "Tester", message: "" },
+      { ...item, amountCents: 200, units: 1, supporterName: "Grace", message: "" },
+    ]);
+    expect(subject).toBe("Grace bought you 1M tokens");
+    expect(html).not.toContain("$11");
+    expect(html.indexOf("Grace")).toBeLessThan(html.indexOf("Tester"));
+    expect(html).toContain("test-mode payment worth $9");
   });
 
   it("names the payment method and has one link", () => {

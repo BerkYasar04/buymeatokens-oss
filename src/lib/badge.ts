@@ -34,6 +34,9 @@ export const THEMES = {
   mist: { bg: LILAC_SOFT, fg: INK, tile: IRIS_INK, tileInk: WHITE, chip: IRIS_INK, chipInk: WHITE, edge: IRIS, edgeOpacity: 0.2 },
 } as const satisfies Record<BadgeTheme, unknown>;
 
+/** Prefix for a badge that shows test-mode support, so nobody reads it as real money. */
+export const TEST_MARK = "Test ";
+
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
 export const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
 export const n = (value: number) => String(Math.round(value * 100) / 100);
@@ -124,9 +127,9 @@ function buttonBadge(count: string | null, t: (typeof THEMES)[BadgeTheme], title
  * Shields-height badge for badge rows: [ </> buy me AI tokens | 12M tokens ]. It always shows a count, starting at
  * "0M tokens" before the first support.
  */
-function flatBadge(count: string | null, t: (typeof THEMES)[BadgeTheme]): string {
+function flatBadge(count: string | null, t: (typeof THEMES)[BadgeTheme], test: boolean): string {
   const h = 20;
-  const shown = count ?? `${formatTokens(0)} tokens`;
+  const shown = count ?? `${test ? TEST_MARK : ""}${formatTokens(0)} tokens`;
   const label = run(INTER_TIGHT_600, "buy me AI tokens", 11, 0.005);
   const value = run(INTER_TIGHT_700, shown, 11, 0.005);
   const labelX = 4 + 12 + 5;
@@ -175,10 +178,10 @@ function pillBadge(count: string | null, t: (typeof THEMES)[BadgeTheme]): string
   );
 }
 
-/** `count` is e.g. "12M tokens", or null when the creator hasn't received support yet. */
-export function renderBadge(count: string | null, style: BadgeStyle = "button", theme: BadgeTheme = "dark"): string {
+/** `count` is e.g. "12M tokens", or null when the creator hasn't received support yet. `test` marks the flat badge's zero label. */
+export function renderBadge(count: string | null, style: BadgeStyle = "button", theme: BadgeTheme = "dark", test = false): string {
   const t = THEMES[theme];
-  return style === "flat" ? flatBadge(count, t) : style === "pill" ? pillBadge(count, t) : buttonBadge(count, t);
+  return style === "flat" ? flatBadge(count, t, test) : style === "pill" ? pillBadge(count, t) : buttonBadge(count, t);
 }
 
 /**
@@ -186,16 +189,16 @@ export function renderBadge(count: string | null, style: BadgeStyle = "button", 
  * tokens. The exact percentage is in the title. With no goal it falls back to the regular button badge, with the
  * token count.
  */
-export function goalBadge(reached: number, goal: number, theme: BadgeTheme = "dark", count: string | null = null): string {
+export function goalBadge(reached: number, goal: number, theme: BadgeTheme = "dark", count: string | null = null, test = false): string {
   const t = THEMES[theme];
   if (goal <= 0) return buttonBadge(count, t);
-  const amounts = `${formatTokens(reached)} / ${formatTokens(goal)}`;
+  const amounts = `${test ? TEST_MARK : ""}${formatTokens(reached)} / ${formatTokens(goal)}`;
   const percent = Math.floor((reached / goal) * 100);
   return buttonBadge(amounts, t, `Buy me AI tokens: ${percent}% of goal (${amounts} tokens)`);
 }
 
 /** Button layout with a supporter count in the chip: [ </>  Buy me AI tokens  (12 supporters) ]. */
-export function supportersBadge(supporters: number, theme: BadgeTheme = "dark"): string {
+export function supportersBadge(supporters: number, theme: BadgeTheme = "dark", test = false): string {
   const t = THEMES[theme];
-  return buttonBadge(`${supporters} supporter${supporters === 1 ? "" : "s"}`, t);
+  return buttonBadge(`${test ? TEST_MARK : ""}${supporters} supporter${supporters === 1 ? "" : "s"}`, t);
 }

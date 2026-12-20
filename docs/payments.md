@@ -11,8 +11,8 @@ Provider and network fees still apply.
   Sessions.
 - **No webhooks.** We confirm payments by asking Stripe about pending sessions from three places: the thank-you
   page, the creator dashboard and the daily `/api/cron/reconcile` job.
-- Test-mode payments show on the creator's own dashboard and badge while their key is a test key, and never mix
-  with live ones.
+- Test-mode payments show on the creator's own dashboard and badge while their key is a test key (the badge says
+  "Test"), and never mix with live ones.
 
 ## PayPal
 
