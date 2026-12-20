@@ -346,16 +346,24 @@ export function ProjectFields({
             {shown.map((r) => {
               const active = picked?.toLowerCase() === r.url.toLowerCase();
               return (
-                <button
+                <label
                   key={r.url}
-                  type="button"
-                  role="radio"
-                  aria-checked={active}
-                  onClick={() => update({ url: r.url, name: searchEnabled ? name : nameTouched && name ? name : r.name })}
-                  className={`flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition duration-200 ${
+                  className={`relative flex w-full items-center gap-3 rounded-xl border px-3.5 py-2.5 text-left transition duration-200 has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-iris ${
                     active ? "border-iris bg-lilac-soft ring-4 ring-iris/10" : "border-line bg-white hover:border-ink/30"
                   }`}
                 >
+                  {/* Native radios: one Tab stop, arrows move and pick. `form` points at no form, so the group is
+                      never submitted (the link field below is what gets saved) and stays out of the settings form's
+                      changed-values check. */}
+                  <input
+                    type="radio"
+                    name="repo-pick"
+                    form="repo-pick-unsubmitted"
+                    value={r.url}
+                    checked={active}
+                    onChange={() => update({ url: r.url, name: searchEnabled ? name : nameTouched && name ? name : r.name })}
+                    className="sr-only"
+                  />
                   <SocialIcon network="github" className="size-4 shrink-0 text-ink" />
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{r.name}</span>
@@ -368,7 +376,7 @@ export function ProjectFields({
                     </span>
                   )}
                   <CheckDot on={active} className="size-[18px]" />
-                </button>
+                </label>
               );
             })}
           </div>

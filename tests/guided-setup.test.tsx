@@ -318,6 +318,32 @@ describe("guided setup", () => {
     expect(picker("Please sign in again to search your repos.")).not.toContain("Try again");
   });
 
+  it("renders the repo picker as one native radio group: a single Tab stop, arrows pick, Tab leaves for the next field", () => {
+    const repos = ["alpha", "beta", "gamma"].map((name, i) => ({ name, url: `https://github.com/maker/${name}`, stars: 30 - i, description: "" }));
+    const html = renderToStaticMarkup(<ProjectFields defaultUrl="https://github.com/maker/beta" defaultName="" repos={repos} />);
+    // The group is named by its heading.
+    expect(html).toMatch(/<p id="repos-label"[^>]*>\s*Pick one of your repos/);
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-labelledby="repos-label"/);
+    // Native radios in one group (so the browser gives one Tab stop and arrow-key selection), none with its own tabindex or role.
+    const radios = html.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
+    expect(radios).toHaveLength(3);
+    for (const radio of radios) {
+      expect(radio).toContain('name="repo-pick"');
+      expect(radio).not.toMatch(/tabindex|role=/i);
+      // Not submitted with the form that holds the link and name fields.
+      expect(radio).toContain('form="repo-pick-unsubmitted"');
+    }
+    expect(radios.filter((radio) => radio.includes("checked=\"\""))).toEqual([expect.stringContaining('value="https://github.com/maker/beta"')]);
+    expect(html).not.toMatch(/<button[^>]*role="radio"/);
+    // Tab after the group goes to the next field, the link input, which follows it in the page.
+    expect(html.indexOf('id="projectUrl"')).toBeGreaterThan(html.lastIndexOf('type="radio"'));
+    expect(html).not.toMatch(/tabindex="[1-9]/i);
+    // Nothing picked: no radio is checked, and the browser sends the first Tab to the first radio.
+    const none = renderToStaticMarkup(<ProjectFields defaultUrl="" defaultName="" repos={repos} />);
+    expect(none.match(/type="radio"/g)).toHaveLength(3);
+    expect(none).not.toContain('checked=""');
+  });
+
   it("puts the main button first in the project form, so Enter checks and saves the step instead of skipping it", () => {
     const html = renderToStaticMarkup(
       <ProjectStep defaultUrl="" defaultName="" repos={[]} nav={{ back: "/onboarding/name", finished: false }} />,
