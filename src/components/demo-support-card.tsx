@@ -329,7 +329,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
             placeholder="Your name"
             value={name}
             onChange={(e) => setName(e.target.value)}
-            className={`field w-full py-2 ${typing === "name" ? "border-iris ring-4 ring-iris/15" : ""}`}
+            className={`field w-full ${typing === "name" ? "border-iris ring-4 ring-iris/15" : ""}`}
             maxLength={80}
           />
           <input
@@ -338,7 +338,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
             placeholder="Say something nice"
             value={message}
             onChange={(e) => setMessage(e.target.value)}
-            className={`field w-full py-2 ${typing === "message" ? "border-iris ring-4 ring-iris/15" : ""}`}
+            className={`field w-full ${typing === "message" ? "border-iris ring-4 ring-iris/15" : ""}`}
             maxLength={500}
           />
         </div>
