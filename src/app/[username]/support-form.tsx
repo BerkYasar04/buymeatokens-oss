@@ -183,7 +183,7 @@ export function SupportForm({
 
       {preview && !disabledReason ? (
         <>
-          <button type="button" title="Payments are off in the preview" className={`${payClass} cursor-default`}>
+          <button type="button" disabled title="Payments are off in the preview" className={payClass}>
             {method === "paypal" ? `Pay ${formatUsd(amountCents)} with PayPal` : `Support with ${formatUsd(amountCents)}`} {arrow}
           </button>
           <SecureNote>
