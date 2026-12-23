@@ -431,3 +431,8 @@ export async function setPaypalEmail(id: string, email: string | null) {
 export function hasPaymentMethod(user: Pick<User, "stripeKeyEnc" | "usdcAddress" | "paypalEmail">): boolean {
   return Boolean(user.stripeKeyEnc || user.usdcAddress || user.paypalEmail);
 }
+
+/** True when real money can arrive: PayPal, USDC or a live Stripe key. A Stripe test key alone is not enough. */
+export function hasLivePaymentMethod(user: Pick<User, "stripeKeyEnc" | "stripeMode" | "usdcAddress" | "paypalEmail">): boolean {
+  return Boolean(user.usdcAddress || user.paypalEmail || (user.stripeKeyEnc && user.stripeMode !== "test"));
+}
