@@ -3,6 +3,7 @@
 
 import { query, str } from "./db";
 import { first, oneLine } from "./format";
+import { reportError } from "./ops";
 import { indexableSql } from "./seo";
 
 export const CATEGORIES = ["Developer tools", "AI & ML", "Web", "Mobile", "Data", "Infrastructure", "Security", "Games", "Education", "Other"];
@@ -119,6 +120,19 @@ export async function listDirectory(input: Parameters<typeof parseFilters>[0]): 
     language: str(r.project_language),
   }));
   return { filters: { ...filters, page }, entries, hasNext: rs.rows.length > PAGE_SIZE && page < MAX_PAGE };
+}
+
+/** The directory when its query failed: only the filters, so the page can keep them and offer a retry. */
+export type DirectoryUnavailable = { filters: DirectoryFilters; unavailable: true };
+
+/** listDirectory for the pages. A failed query is reported and returned as `unavailable`, never as an empty list. */
+export async function loadDirectory(input: Parameters<typeof parseFilters>[0]): Promise<DirectoryResult | DirectoryUnavailable> {
+  try {
+    return await listDirectory(input);
+  } catch (error) {
+    await reportError("[directory]", error).catch(() => undefined);
+    return { filters: parseFilters(input), unavailable: true };
+  }
 }
 
 /** A language GitHub reports, as one of ours ("" when GitHub reports none). */

@@ -1,11 +1,12 @@
 import { PGlite } from "@electric-sql/pglite";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   db: null as unknown as PGlite,
   user: null as null | { id: string; username: string },
   oldTerms: false,
+  fail: false,
 }));
 
 vi.mock("../src/lib/db", async (importOriginal) => {
@@ -13,6 +14,7 @@ vi.mock("../src/lib/db", async (importOriginal) => {
   return {
     ...original,
     query: async (sql: string, args: unknown[] = []) => {
+      if (mocks.fail && sql.includes("FROM users")) throw new Error("connection refused");
       let index = 0;
       const result = await mocks.db.query(sql.replace(/\?/g, () => `$${++index}`), args);
       return { rows: result.rows, rowsAffected: result.affectedRows ?? 0 };
@@ -42,7 +44,7 @@ import { SiteFooter } from "../src/components/site-footer";
 import { metadata as searchMetadata } from "../src/app/directory/search/page";
 import sitemap from "../src/app/sitemap";
 import { SCHEMA, query } from "../src/lib/db";
-import { CATEGORIES, LANGUAGES, MAX_PAGE, PAGE_SIZE, languageFromGitHub, lastPage, listDirectory, parseFilters, searchQuery } from "../src/lib/directory";
+import { CATEGORIES, LANGUAGES, MAX_PAGE, PAGE_SIZE, languageFromGitHub, lastPage, listDirectory, loadDirectory, parseFilters, searchQuery } from "../src/lib/directory";
 
 type Seed = Partial<{
   username: string; displayName: string; project: string | null; bio: string; listedAt: number | null; category: string | null;
@@ -351,6 +353,60 @@ describe("the page", () => {
     expect(renderToStaticMarkup(<DirectoryView result={await listDirectory({})} />)).toContain("No projects listed yet.");
     await creator();
     expect(renderToStaticMarkup(<DirectoryView result={await listDirectory({ q: "nothing-like-this" })} />)).toContain("No projects match.");
+  });
+
+  describe("when the query fails", () => {
+    afterEach(() => {
+      mocks.fail = false;
+      vi.restoreAllMocks();
+    });
+
+    const failed = async (input: Parameters<typeof loadDirectory>[0]) => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+      mocks.fail = true;
+      const result = await loadDirectory(input);
+      mocks.fail = false;
+      return renderToStaticMarkup(<DirectoryView result={result} />);
+    };
+
+    it("says the directory is unavailable, with a retry to the same page, not that nothing is listed", async () => {
+      await creator();
+      const html = await failed({});
+      expect(html).toContain("The directory is unavailable.");
+      expect(html).toMatch(/<form[^>]*>.*<button type="submit" class="link-arrow[^"]*">Try again<\/button><\/form>/);
+      expect(html).toContain('content="noindex"');
+      expect(html).not.toContain("No projects listed yet.");
+      expect(html).not.toContain("No projects match.");
+      expect(html).not.toContain("Create your page");
+      expect(html).not.toContain("Clear search");
+    });
+
+    it("keeps the search, the filters and the page in the form and in the retry link", async () => {
+      const html = await failed({ q: "engine", category: "AI & ML", language: "Go", page: "2" });
+      expect(html).toContain("The directory is unavailable.");
+      expect(html).toContain('value="engine"');
+      expect(html).toContain('<option selected="">AI &amp; ML</option>');
+      expect(html).toContain('<option selected="">Go</option>');
+      expect(html).toContain('class="link-arrow mt-5" href="/directory/search?q=engine&amp;category=AI+%26+ML&amp;language=Go&amp;page=2">Try again');
+      expect(html).not.toContain("No projects match.");
+    });
+
+    it("keeps the exact empty copy for a query that succeeded with zero rows", async () => {
+      const html = renderToStaticMarkup(<DirectoryView result={await loadDirectory({})} />);
+      expect(html).toContain("No projects listed yet.");
+      expect(html).not.toContain("unavailable");
+      const searched = renderToStaticMarkup(<DirectoryView result={await loadDirectory({ q: "nothing-like-this" })} />);
+      expect(searched).toContain("No projects match.");
+      expect(searched).toContain("Clear search");
+      expect(searched).not.toContain("unavailable");
+    });
+
+    it("lists rows as before when the query succeeds", async () => {
+      await creator({ username: "pub", project: "Pat Tool" });
+      const html = renderToStaticMarkup(<DirectoryView result={await loadDirectory({})} />);
+      expect(html).toContain("Pat Tool");
+      expect(html).not.toContain("unavailable");
+    });
   });
 
   it("keeps searches out of search engines and the directory in the sitemap", async () => {

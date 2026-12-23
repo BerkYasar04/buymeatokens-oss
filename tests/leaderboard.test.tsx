@@ -1,14 +1,15 @@
 import { PGlite } from "@electric-sql/pglite";
 import { renderToStaticMarkup } from "react-dom/server";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ db: null as unknown as PGlite, userId: "" }));
+const mocks = vi.hoisted(() => ({ db: null as unknown as PGlite, userId: "", fail: null as RegExp | null }));
 
 vi.mock("../src/lib/db", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/lib/db")>();
   return {
     ...original,
     query: async (sql: string, args: unknown[] = []) => {
+      if (mocks.fail?.test(sql)) throw new Error("connection refused");
       let index = 0;
       const result = await mocks.db.query(sql.replace(/\?/g, () => `$${++index}`), args);
       return { rows: result.rows, rowsAffected: result.affectedRows ?? 0 };
@@ -235,6 +236,65 @@ describe("with nothing to rank", () => {
     const home = renderToStaticMarkup((await MostSupported())!);
     expect(home).toContain("Tokenizer · @named");
     expect(home).toContain(">@none<");
+  });
+
+  describe("when a query fails", () => {
+    const RANKED = /SUM\(d\.units\)/;
+    const DISCOVER = /random\(\)/;
+    const UNAVAILABLE = "The leaderboard is unavailable.";
+    const EMPTY = "Nobody is on the board yet.";
+
+    beforeEach(() => {
+      vi.spyOn(console, "error").mockImplementation(() => undefined);
+    });
+    afterEach(() => {
+      mocks.fail = null;
+      vi.restoreAllMocks();
+    });
+
+    it("says the board is unavailable, with a retry to the same period, not that nobody is on it", async () => {
+      await creator("maker");
+      mocks.fail = RANKED;
+      for (const [period] of [["daily"], ["weekly"], ["lifetime"]] as const) {
+        const html = renderToStaticMarkup(await Board({ period }));
+        expect(html).toContain(UNAVAILABLE);
+        expect(html).toMatch(/<form[^>]*>.*<button type="submit" class="btn-dark[^"]*">Try again<\/button><\/form>/);
+        expect(html).toContain('content="noindex"');
+        // Nothing ranked is not claimed, and the fallback list isn't shown as if nothing were ranked.
+        expect(html).not.toContain(EMPTY);
+        expect(html).not.toContain("No support");
+        expect(html).not.toContain('href="/maker"');
+      }
+    });
+
+    it("keeps the real empty copy for a query that succeeded with zero rows", async () => {
+      const html = renderToStaticMarkup(await Board({ period: "daily" }));
+      expect(html).toContain(EMPTY);
+      expect(html).not.toContain(UNAVAILABLE);
+      expect(html).not.toContain("Try again");
+    });
+
+    it("says no support is true but the projects to discover are unavailable, when only that query fails", async () => {
+      await creator("maker");
+      mocks.fail = DISCOVER;
+      const daily = renderToStaticMarkup(await Board({ period: "daily" }));
+      expect(daily).toContain("No support in the last 24 hours yet.");
+      expect(daily).toContain("Projects to discover are unavailable right now.");
+      expect(daily).toContain(">Try again</button>");
+      expect(daily).not.toContain(UNAVAILABLE);
+      expect(daily).not.toContain(EMPTY);
+      expect(daily).not.toContain('href="/maker"');
+      expect(renderToStaticMarkup(await Board({ period: "lifetime" }))).toContain("No support on the board yet.");
+    });
+
+    it("doesn't touch the discover query when the board has rows, and a failure there changes nothing", async () => {
+      await creator("ok");
+      await paid("ok", 3, Date.now() - HOUR);
+      mocks.fail = DISCOVER;
+      const html = renderToStaticMarkup(await Board({ period: "lifetime" }));
+      expect(html).toContain("3M tokens");
+      expect(html).not.toContain("unavailable");
+    });
   });
 
   it("styles the ranked and the unranked list with the same wrapper and row classes", async () => {
