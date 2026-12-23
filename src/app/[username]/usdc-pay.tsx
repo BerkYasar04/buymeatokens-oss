@@ -59,7 +59,8 @@ export function UsdcPay({
   username: string;
   firstName: string;
   address: string;
-  amountCents: number;
+  /** null while the amount is invalid: new transfers are blocked, but a transfer already sent can still be confirmed. */
+  amountCents: number | null;
   name: string;
   message: string;
 }) {
@@ -73,7 +74,7 @@ export function UsdcPay({
   );
   const [result, setResult] = useState<(UsdcResult & { hash?: string }) | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const amount = usdcAmount(amountCents);
+  const amount = amountCents === null ? null : usdcAmount(amountCents);
   const copy = legalCopy();
 
   async function confirm(txHash: string): Promise<UsdcResult> {
@@ -94,6 +95,7 @@ export function UsdcPay({
   }
 
   async function sendTransfer(wallet: Eip1193) {
+    if (amountCents === null) throw new Error("the amount isn't valid.");
     setStatus("Confirm in your wallet…");
     const [from] = (await wallet.request({ method: "eth_requestAccounts" })) as string[];
     await switchToBase(wallet);
@@ -106,6 +108,8 @@ export function UsdcPay({
   async function payWithWallet() {
     const wallet = getWallet();
     if (!sent && !sending) {
+      // An invalid amount stops a new transfer, never the check of one already sent.
+      if (amountCents === null) return;
       reportVisit(username, "start");
       if (!wallet) {
         setResult({
@@ -131,8 +135,16 @@ export function UsdcPay({
 
   return (
     <div className="mt-5 space-y-4">
-      <button type="button" onClick={payWithWallet} disabled={busy} className="btn-iris w-full py-4 text-[15px]">
-        {status ?? (sending ? "Confirm in your wallet…" : sent ? "Check status" : `Pay ${amount} USDC with wallet`)} {!busy && !sent && <ArrowUpRight />}
+      <button type="button" onClick={payWithWallet} disabled={busy || (amount === null && !sent)} className="btn-iris w-full py-4 text-[15px]">
+        {status ??
+          (sending
+            ? "Confirm in your wallet…"
+            : sent
+              ? "Check status"
+              : amount === null
+                ? "Pay with wallet"
+                : `Pay ${amount} USDC with wallet`)}{" "}
+        {!busy && !sent && <ArrowUpRight />}
       </button>
       {sent && (
         <p className="text-[13px] text-muted">
@@ -149,6 +161,7 @@ export function UsdcPay({
         </p>
       )}
 
+      {amount !== null && (
       <div className="rounded-xl border border-line bg-paper p-4 text-sm">
         <p className="text-muted">
           Or send exactly <span className="font-semibold text-ink">{amount} USDC</span> on{" "}
@@ -173,6 +186,7 @@ export function UsdcPay({
         </dl>
         <UsdcNetworkWarning className="mt-3" />
       </div>
+      )}
 
       <div>
         <form

@@ -16,6 +16,14 @@ export function supportCents(units: number): number {
   return units * TOKEN_PRICE_CENTS;
 }
 
+/** A typed custom amount as whole units (1 to the maximum), or null when it isn't one. Never rounds or caps. */
+export function parseCustomUnits(input: string): number | null {
+  const text = input.trim();
+  if (!/^\d+$/.test(text)) return null;
+  const units = Number(text);
+  return units >= 1 && units <= MAX_SUPPORT_UNITS ? units : null;
+}
+
 /** Tokens, in millions, for an amount paid. At least 1M, since payments under $1 aren't counted. */
 export function unitsForCents(cents: number): number {
   return Math.max(1, Math.round(cents / TOKEN_PRICE_CENTS));

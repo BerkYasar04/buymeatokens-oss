@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, type FormEvent, type ReactNode } from "react";
+import { useId, useState, type FormEvent, type ReactNode } from "react";
 import { Avatar } from "@/components/avatar";
+import { Message } from "@/components/form-message";
 import { Glyph, PaymentMark } from "@/components/glyph";
 import { ArrowUpRight } from "@/components/icons";
 import { SupporterPaymentNotice } from "@/components/payment-notices";
 import { SubmitButton } from "@/components/submit-button";
 import { formatUsd, shortName } from "@/lib/format";
-import { MAX_SUPPORT_UNITS, SUPPORT_BUNDLES, TOKEN_PRICE_CENTS, supportCents } from "@/lib/pricing";
+import { MAX_SUPPORT_UNITS, SUPPORT_BUNDLES, TOKEN_PRICE_CENTS, parseCustomUnits, supportCents } from "@/lib/pricing";
 import { reportVisit, visitContext } from "@/lib/visit-client";
 import { startCheckout, startPaypal } from "./actions";
 import { UsdcPay } from "./usdc-pay";
@@ -53,16 +54,19 @@ export function SupportForm({
   const [picked, setPicked] = useState<Method | null>(null);
   const method: Method = picked && methods.includes(picked) ? picked : (methods[0] ?? "card");
 
-  const customUnits = Number.parseInt(custom, 10);
-  const units = custom ? Math.min(MAX_SUPPORT_UNITS, Math.max(1, Number.isFinite(customUnits) ? customUnits : 1)) : preset;
-  const amountCents = supportCents(units);
+  const errorId = useId();
+  // null while the custom field holds something that isn't a whole amount in range; nothing can be paid then.
+  const units = custom ? parseCustomUnits(custom) : preset;
+  const amountCents = supportCents(units ?? 0);
+  const amountError = units === null;
+  const supportLabel = units === null ? "Support" : `Support with ${formatUsd(amountCents)}`;
   const firstName = shortName(displayName) || displayName;
   const showTabs = methods.length > 1 && !disabledReason;
 
   const hidden = (
     <>
       <input type="hidden" name="username" value={username} />
-      <input type="hidden" name="units" value={units} />
+      <input type="hidden" name="units" value={units ?? ""} />
       <input type="hidden" name="name" value={name} />
       <input type="hidden" name="message" value={message} />
       <input type="hidden" name="visit_ref" defaultValue="" />
@@ -121,14 +125,25 @@ export function SupportForm({
               aria-label="Custom amount in millions of AI tokens"
               placeholder="Other"
               value={custom}
-              onChange={(e) => setCustom(e.target.value.replace(/\D/g, "").slice(0, 3))}
+              aria-invalid={amountError}
+              aria-describedby={amountError ? errorId : undefined}
+              onChange={(e) => setCustom(e.target.value)}
               style={{ width: custom ? `${custom.length + 0.2}ch` : "4.6ch" }}
-              className="min-w-0 bg-transparent text-center text-ink outline-none placeholder:font-sans placeholder:text-[13px] placeholder:font-semibold placeholder:tracking-normal placeholder:text-muted"
+              className="min-w-0 max-w-full bg-transparent text-center text-ink outline-none placeholder:font-sans placeholder:text-[13px] placeholder:font-semibold placeholder:tracking-normal placeholder:text-muted"
             />
             {custom && "M"}
           </span>
-          {custom && <span className="mt-1 text-[11px] font-medium text-iris-ink">{formatUsd(amountCents)}</span>}
+          {custom && !amountError && (
+            <span className="mt-1 text-[11px] font-medium text-iris-ink">{formatUsd(amountCents)}</span>
+          )}
         </label>
+      </div>
+      <div aria-live="polite">
+        {amountError && (
+          <Message id={errorId} className="mt-2">
+            Enter whole dollars from {formatUsd(supportCents(1))} to {formatUsd(supportCents(MAX_SUPPORT_UNITS))}.
+          </Message>
+        )}
       </div>
 
       <div className="mt-5 space-y-2.5">
@@ -184,7 +199,7 @@ export function SupportForm({
       {preview && !disabledReason ? (
         <>
           <button type="button" disabled title="Payments are off in the preview" className={payClass}>
-            {method === "paypal" ? `Pay ${formatUsd(amountCents)} with PayPal` : `Support with ${formatUsd(amountCents)}`} {arrow}
+            {method === "paypal" && units !== null ? `Pay ${formatUsd(amountCents)} with PayPal` : supportLabel} {arrow}
           </button>
           <SecureNote>
             Straight to {firstName}&apos;s {method === "paypal" ? "PayPal" : method === "usdc" ? "wallet" : "Stripe"}.
@@ -193,32 +208,33 @@ export function SupportForm({
       ) : disabledReason ? (
         <>
           <button type="button" disabled className={payClass}>
-            Support with {formatUsd(amountCents)} {arrow}
+            {supportLabel} {arrow}
           </button>
           <p className="mt-3 text-center text-[13px] font-medium text-ink/70">{disabledReason}</p>
         </>
       ) : method === "usdc" && usdcAddress ? (
+        // Stays mounted at an invalid amount so a pasted hash and any result survive edits to the amount.
         <UsdcPay
           username={username}
           firstName={firstName}
           address={usdcAddress}
-          amountCents={amountCents}
+          amountCents={units === null ? null : amountCents}
           name={name}
           message={message}
         />
       ) : method === "paypal" ? (
         <form action={startPaypal} onSubmit={onPay}>
           {hidden}
-          <SubmitButton pendingText="Opening PayPal…" className={payClass}>
-            Pay {formatUsd(amountCents)} with PayPal {arrow}
+          <SubmitButton pendingText="Opening PayPal…" disabled={amountError} className={payClass}>
+            {units === null ? "Pay with PayPal" : `Pay ${formatUsd(amountCents)} with PayPal`} {arrow}
           </SubmitButton>
           <SecureNote>Straight to {firstName}&apos;s PayPal, by balance or card.</SecureNote>
         </form>
       ) : (
         <form action={startCheckout} onSubmit={onPay}>
           {hidden}
-          <SubmitButton pendingText="Opening secure checkout…" className={payClass}>
-            Support with {formatUsd(amountCents)} {arrow}
+          <SubmitButton pendingText="Opening secure checkout…" disabled={amountError} className={payClass}>
+            {supportLabel} {arrow}
           </SubmitButton>
           <SecureNote>Card payment, straight to {firstName}&apos;s Stripe.</SecureNote>
         </form>
