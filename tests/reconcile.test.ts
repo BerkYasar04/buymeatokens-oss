@@ -190,3 +190,97 @@ describe("Stripe reconciliation", () => {
     expect(await alerts()).toEqual([]);
   });
 });
+
+describe("recovering checkouts that expired without Stripe saying so", () => {
+  const DAY = 86_400_000;
+  const budget = () => AbortSignal.timeout(5_000);
+
+  beforeAll(async () => {
+    mocks.db = new PGlite();
+    await mocks.db.exec(SCHEMA);
+  });
+
+  beforeEach(async () => {
+    await mocks.db.exec("TRUNCATE users CASCADE; TRUNCATE ops_events");
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async (input) => paidSession(input));
+    vi.stubGlobal("fetch", fetchMock);
+    await creator();
+    await query(
+      `INSERT INTO webhook_endpoints (id, creator_id, slot, url, secret_enc, created_at)
+       VALUES ('ep1', ?, 1, 'https://example.com/hook', ?, ?)`,
+      [CREATOR_ID, encrypt("whsec_test"), NOW],
+    );
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  afterAll(async () => {
+    await mocks.db.close();
+  });
+
+  /** A row as the old code left it: expired by age, nothing else recorded. */
+  async function expired(id: string, daysAgo: number) {
+    await stripeDonation(id, daysAgo * 24 * 60);
+    await query("UPDATE donations SET status = 'expired' WHERE id = ?", [id]);
+  }
+
+  const answer = (status: string) => async (input: RequestInfo | URL) =>
+    Response.json({ ...(await paidSession(input).json()), status, payment_status: "unpaid" });
+
+  const asked = () => fetchMock.mock.calls.length;
+  const aDayLater = () => query("UPDATE donations SET stripe_checked_at = stripe_checked_at - ?", [DAY]);
+
+  it("counts a paid one once, dated at its checkout", async () => {
+    await expired("d1", 3);
+
+    await Promise.all([syncAll(budget()), syncAll(budget())]);
+    await syncAll(budget());
+
+    const { rows } = await query("SELECT status, paid_at, created_at FROM donations");
+    expect(rows[0]).toMatchObject({ status: "paid" });
+    expect(rows[0].paid_at).toEqual(rows[0].created_at);
+    expect((await query("SELECT event_type FROM webhook_deliveries")).rows).toEqual([{ event_type: "support.confirmed" }]);
+  });
+
+  it("never asks again once Stripe says it expired", async () => {
+    await expired("d1", 3);
+    fetchMock.mockImplementation(answer("expired"));
+
+    await syncAll(budget());
+    await aDayLater();
+    await syncAll(budget());
+
+    expect(asked()).toBe(1);
+    expect(await statuses()).toEqual({ d1: "expired" });
+  });
+
+  it("asks at most once a day while Stripe has no final answer", async () => {
+    await expired("d1", 3);
+    fetchMock.mockImplementation(answer("complete")); // a delayed payment method that hasn't settled
+
+    await syncAll(budget());
+    await syncAll(budget());
+    expect(asked()).toBe(1);
+
+    await aDayLater();
+    fetchMock.mockImplementation(async (input) => paidSession(input));
+    await syncAll(budget());
+    expect(await statuses()).toEqual({ d1: "paid" });
+  });
+
+  it("moves on from one that fails, and leaves alone anything older than 30 days", async () => {
+    await expired("old", 31);
+    await expired("d1", 4);
+    await expired("d2", 3);
+    fetchMock.mockImplementationOnce(async () => Response.json({ error: { message: "boom" } }, { status: 500 }));
+
+    await syncAll(budget());
+    await syncAll(budget());
+
+    expect(asked()).toBe(2);
+    expect(await statuses()).toEqual({ d1: "expired", d2: "paid", old: "expired" });
+  });
+});

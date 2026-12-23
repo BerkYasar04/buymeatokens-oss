@@ -31,7 +31,7 @@ export default async function ThanksPage({
   const donation = found && found.creatorId === creator.id ? found : null;
 
   let status = donation?.status ?? null;
-  if (donation && status === "pending") {
+  if (donation && (status === "pending" || status === "expired")) {
     try {
       status = await syncDonation(donation, creator);
     } catch (error) {

@@ -126,18 +126,60 @@ export async function markPaypalPaid(id: string, txnId: string, amountCents: num
      SELECT id FROM moved`,
     [now, txnId, amountCents, units, id, txnId, now],
   );
+  // A refund can arrive before the payment it refunds. Also run when nothing moved: a retry may still owe this step.
+  await applyPaypalRefunds(txnId);
   return rs.rows.length > 0;
 }
 
-/** A refunded or reversed PayPal payment stops counting. */
-export async function markPaypalReversed(txnId: string) {
+/** "Everything", for a refund or reversal whose amount isn't known. */
+const WHOLE_PAYMENT = 2_147_483_647;
+
+/**
+ * Takes a PayPal refund or reversal of `txnId` off the support. `refundId` is PayPal's txn_id of the refund, so a
+ * redelivery counts once. Recording and applying are separate statements on purpose: whichever of this and
+ * markPaypalPaid commits last sees the other, so neither order loses the refund.
+ */
+export async function markPaypalReversed(txnId: string, refundId = `whole:${txnId}`, cents = WHOLE_PAYMENT) {
   await query(
-    `WITH moved AS (
-       UPDATE donations SET status = 'failed' WHERE method = 'paypal' AND tx_hash = ? AND status = 'paid'
-       RETURNING ${SUPPORT_RETURNING}
-     ), ${enqueueWebhooksCte("support.reversed")}
+    `INSERT INTO paypal_refunds (refund_txn_id, parent_txn_id, cents, created_at) VALUES (?, ?, ?, ?)
+     ON CONFLICT (refund_txn_id) DO NOTHING`,
+    [refundId, txnId, Math.min(cents, WHOLE_PAYMENT), Date.now()],
+  );
+  await applyPaypalRefunds(txnId);
+}
+
+/**
+ * Subtracts the recorded refunds that haven't been yet, claiming them in the same statement. A partly refunded support
+ * stays paid with what is left, and tokens in proportion (never under 1M). Once nothing is left it stops counting and
+ * keeps its last amount, and only then are integrations told it was reversed.
+ */
+async function applyPaypalRefunds(txnId: string) {
+  const now = Date.now();
+  const whole = "t.back >= d.amount_cents";
+  const left = `GREATEST(1, ROUND((d.units + d.refunded_units)::numeric * (d.amount_cents - t.back) / (d.amount_cents + d.refunded_cents)))::int`;
+  await query(
+    `WITH claimed AS (
+       UPDATE paypal_refunds r SET applied_at = ?
+       WHERE r.parent_txn_id = ? AND r.applied_at IS NULL
+         AND EXISTS (SELECT 1 FROM donations d WHERE d.tx_hash = r.parent_txn_id AND d.method = 'paypal' AND d.status = 'paid')
+       RETURNING r.cents
+     ),
+     total AS (SELECT SUM(cents) AS back FROM claimed),
+     updated AS (
+       UPDATE donations d SET
+         status = CASE WHEN ${whole} THEN 'failed' ELSE 'paid' END,
+         amount_cents = CASE WHEN ${whole} THEN d.amount_cents ELSE (d.amount_cents - t.back)::int END,
+         refunded_cents = CASE WHEN ${whole} THEN d.refunded_cents ELSE (d.refunded_cents + t.back)::int END,
+         units = CASE WHEN ${whole} THEN d.units ELSE ${left} END,
+         refunded_units = CASE WHEN ${whole} THEN d.refunded_units ELSE d.units + d.refunded_units - ${left} END
+       FROM total t
+       WHERE t.back IS NOT NULL AND d.method = 'paypal' AND d.tx_hash = ? AND d.status = 'paid'
+       RETURNING d.status, ${SUPPORT_RETURNING.split(", ").map((c) => `d.${c}`).join(", ")}
+     ),
+     moved AS (SELECT * FROM updated WHERE status = 'failed'),
+     ${enqueueWebhooksCte("support.reversed")}
      SELECT id FROM moved`,
-    [txnId, Date.now()],
+    [now, txnId, txnId, now],
   );
 }
 
@@ -175,9 +217,11 @@ export async function attachSession(id: string, sessionId: string) {
 /** Returns true only the first time a donation flips to paid. */
 export async function markPaid(id: string): Promise<boolean> {
   const now = Date.now();
+  // One recovered after it expired counts from its checkout (at most 24h before the payment), not from today.
   const rs = await query(
     `WITH moved AS (
-       UPDATE donations SET status = 'paid', paid_at = ? WHERE id = ? AND status IN ('pending', 'expired')
+       UPDATE donations SET status = 'paid', paid_at = CASE WHEN status = 'expired' THEN created_at ELSE ?::bigint END
+       WHERE id = ? AND status IN ('pending', 'expired')
        RETURNING ${SUPPORT_RETURNING}
      ), ${enqueueWebhooksCte("support.confirmed")}
      SELECT id FROM moved`,
@@ -312,6 +356,33 @@ export async function listPending(creatorId: string | null, since: number, limit
 /** Stripe Checkout sessions expire after 24h, so anything older than the window is abandoned. */
 export async function expireStale(before: number) {
   await query("UPDATE donations SET status = 'expired' WHERE status = 'pending' AND created_at < ?", [before]);
+}
+
+/**
+ * Checkouts we expired by age without Stripe having said so: any of them may have been paid. Least recently asked
+ * first, at most once a day each.
+ */
+export async function listExpiredUnconfirmed(since: number, checkedBefore: number, limit: number): Promise<Donation[]> {
+  const rs = await query(
+    `SELECT * FROM donations
+     WHERE status = 'expired' AND stripe_session_id IS NOT NULL AND stripe_closed_at IS NULL AND created_at >= ?
+       AND COALESCE(stripe_checked_at, 0) < ?
+     ORDER BY stripe_checked_at ASC NULLS FIRST, created_at ASC LIMIT ?`,
+    [since, checkedBefore, limit],
+  );
+  return rs.rows.map(mapDonation);
+}
+
+export async function markStripeChecked(id: string) {
+  await query("UPDATE donations SET stripe_checked_at = ? WHERE id = ?", [Date.now(), id]);
+}
+
+/** Stripe said the session expired: nothing was paid and nothing will be. */
+export async function markStripeClosed(id: string) {
+  await query(
+    "UPDATE donations SET status = 'expired', stripe_closed_at = ? WHERE id = ? AND status IN ('pending', 'expired')",
+    [Date.now(), id],
+  );
 }
 
 /** Who supported a creator, for the README supporter wall. Names are the most recent first, one per person. */

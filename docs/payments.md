@@ -11,6 +11,11 @@ Provider and network fees still apply.
   Sessions.
 - **No webhooks.** We confirm payments by asking Stripe about pending sessions from three places: the thank-you
   page, the creator dashboard and the daily `/api/cron/reconcile` job.
+- A checkout still pending after 48 hours is marked `expired` by age. Until Stripe itself says it expired, the daily job
+  asks about it again (at most once a day, for 30 days), and so does the thank-you page, so a payment made while
+  confirmation was interrupted is still counted, dated at its checkout.
+- **Refunds and disputes on card payments aren't recorded.** The restricted key can't read them; the payment keeps
+  counting.
 - Test-mode payments show on the creator's own dashboard and badge while their key is a test key (the badge says
   "Test"), and never mix with live ones.
 
@@ -20,7 +25,11 @@ Provider and network fees still apply.
   "Buy Now" link (`cmd=_xclick`), so the money goes straight to the creator and no platform PayPal account is needed.
 - The link carries a `notify_url`. PayPal posts an IPN to `/api/paypal/ipn`, and we post the message back with
   `_notify-validate`. A payment counts only if PayPal confirms it **and** the receiver email and USD amount match.
-- Refunds and reversals arrive as IPNs too, and stop the payment from counting.
+- Refunds and reversals arrive as IPNs too. The refunded amount comes off the support (`amount_cents`, with tokens in
+  proportion; `refunded_cents` keeps what was taken off), and the support stops counting once nothing is left. Each
+  refund counts once, also when it arrives before its payment. A refund whose amount can't be read removes the whole
+  support.
+- A reversal that PayPal later cancels (`Canceled_Reversal`) isn't restored.
 - PayPal considers this method legacy. If it's shut down, moving to the Orders API needs a platform PayPal account.
 
 ## USDC on Base (experimental)

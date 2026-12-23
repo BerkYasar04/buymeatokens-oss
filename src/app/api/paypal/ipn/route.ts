@@ -34,7 +34,15 @@ export async function POST(req: Request) {
 
   if (["Refunded", "Reversed"].includes(status)) {
     const parent = ipn.get("parent_txn_id");
-    if (parent) await markPaypalReversed(parent);
+    if (!parent) return ok();
+    // PayPal reports what went back as a negative mc_gross. Without a readable USD amount the whole payment stops
+    // counting: better to show too little than money the creator no longer has.
+    const back = ipn.get("mc_currency") === "USD" ? toCents((ipn.get("mc_gross") ?? "").replace(/^-/, "")) : null;
+    if (back && txnId) await markPaypalReversed(parent, txnId, back);
+    else {
+      await reportError("[paypal ipn] refund amount unreadable, whole payment removed", `txn ${parent}`);
+      await markPaypalReversed(parent);
+    }
     return ok();
   }
   // "Pending" payments send another IPN once they complete. Some only complete after the creator acts in PayPal

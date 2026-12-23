@@ -524,6 +524,25 @@ ALTER TABLE blog_posts ENABLE ROW LEVEL SECURITY;
 
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE donations ENABLE ROW LEVEL SECURITY;
+
+-- PayPal partial refunds. amount_cents and units are what still counts; the refunded_* columns are what was taken off
+-- them, so what was paid is always amount_cents + refunded_cents. One row per refund notification: its txn_id makes a
+-- redelivery count once, and a refund that arrives before its payment waits here (applied_at IS NULL).
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS refunded_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS refunded_units INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS paypal_refunds (
+  refund_txn_id TEXT PRIMARY KEY,
+  parent_txn_id TEXT NOT NULL,
+  cents INTEGER NOT NULL,
+  created_at BIGINT NOT NULL,
+  applied_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS paypal_refunds_parent ON paypal_refunds(parent_txn_id);
+ALTER TABLE paypal_refunds ENABLE ROW LEVEL SECURITY;
+
+-- Re-checking expired Stripe checkouts: when one was last asked about, and when Stripe itself said it expired.
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS stripe_checked_at BIGINT;
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS stripe_closed_at BIGINT;
 `;
 
 export type Row = Record<string, unknown>;

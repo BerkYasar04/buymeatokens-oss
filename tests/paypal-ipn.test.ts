@@ -31,6 +31,8 @@ vi.mock("next/cache", () => ({ revalidatePath: mocks.revalidatePath }));
 
 import { SCHEMA, query } from "../src/lib/db";
 import { POST } from "../src/app/api/paypal/ipn/route";
+import { deleteAccount } from "../src/lib/account-deletion";
+import { getStats } from "../src/lib/donations";
 
 const NOW = Date.now();
 const CREATOR_ID = "maker";
@@ -100,7 +102,7 @@ describe("POST /api/paypal/ipn", () => {
   });
 
   beforeEach(async () => {
-    await mocks.db.exec("TRUNCATE users CASCADE; TRUNCATE ops_events");
+    await mocks.db.exec("TRUNCATE users CASCADE; TRUNCATE ops_events; TRUNCATE paypal_refunds");
     await creator();
     await paypalDonation();
     fetchMock.mockReset();
@@ -305,5 +307,116 @@ describe("POST /api/paypal/ipn", () => {
     expect(res.status).toBe(503);
     expect(await res.text()).toBe("Retry");
     expect(await donationRow()).toMatchObject({ status: "pending", tx_hash: null });
+  });
+});
+
+describe("PayPal refunds", () => {
+  beforeAll(async () => {
+    mocks.db = new PGlite();
+    await mocks.db.exec(SCHEMA);
+  });
+  afterAll(async () => {
+    await mocks.db.close();
+  });
+  beforeEach(async () => {
+    await mocks.db.exec("TRUNCATE users CASCADE; TRUNCATE ops_events; TRUNCATE paypal_refunds");
+    await creator();
+    await paypalDonation(DONATION_ID, CREATOR_ID, { units: 10, amountCents: 1000 });
+    await query(
+      `INSERT INTO webhook_endpoints (id, creator_id, slot, url, secret_enc, created_at)
+       VALUES ('ep', ?, 1, 'https://hooks.example.com/a', 'x', ?)`,
+      [CREATOR_ID, NOW],
+    );
+    fetchMock.mockReset();
+    fetchMock.mockImplementation(async () => new Response("VERIFIED", { status: 200 }));
+    vi.stubGlobal("fetch", fetchMock);
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const completed = () => postIpn(ipnBody({ mc_gross: "10.00" }));
+  const refund = (gross: string, txn = "REF-1", status = "Refunded") =>
+    postIpn(ipnBody({ payment_status: status, txn_id: txn, parent_txn_id: TXN_ID, mc_gross: gross }));
+  const stats = () => getStats(CREATOR_ID, "live");
+  const events = async () =>
+    (await query("SELECT event_type FROM webhook_deliveries ORDER BY event_type")).rows.map((r) => String(r.event_type));
+
+  it("keeps $8 of $10 after a $2 refund", async () => {
+    await completed();
+    await refund("-2.00");
+    expect(await stats()).toEqual({ cents: 800, units: 8, supporters: 1 });
+    expect(await donationRow()).toMatchObject({ status: "paid", amount_cents: 800, units: 8 });
+    // The support still stands, so integrations are not told it was reversed.
+    expect(await events()).toEqual(["support.confirmed"]);
+  });
+
+  it("subtracts a redelivered refund once, also when both copies arrive together", async () => {
+    await completed();
+    await Promise.all([refund("-2.00"), refund("-2.00")]);
+    await refund("-2.00");
+    await completed();
+    expect(await stats()).toMatchObject({ cents: 800, units: 8 });
+  });
+
+  it("adds up separate partial refunds and reverses the support once nothing is left", async () => {
+    await completed();
+    await refund("-2.00", "REF-1");
+    await refund("-3.00", "REF-2");
+    expect(await stats()).toMatchObject({ cents: 500, units: 5 });
+    await refund("-5.00", "REF-3");
+    await refund("-5.00", "REF-3");
+    expect(await stats()).toEqual({ cents: 0, units: 0, supporters: 0 });
+    expect(await donationRow()).toMatchObject({ status: "failed" });
+    expect(await events()).toEqual(["support.confirmed", "support.reversed"]);
+  });
+
+  it("removes the whole payment on a full reversal, and a redelivered Completed does not bring it back", async () => {
+    await completed();
+    await refund("-10.00", "REF-1", "Reversed");
+    await completed();
+    expect(await stats()).toMatchObject({ cents: 0, supporters: 0 });
+  });
+
+  it("applies a refund that arrives before the payment it refunds", async () => {
+    await refund("-2.00");
+    expect(await stats()).toMatchObject({ cents: 0, supporters: 0 });
+    await completed();
+    await completed();
+    expect(await stats()).toMatchObject({ cents: 800, units: 8 });
+  });
+
+  it("removes the whole payment when the refunded amount can't be read", async () => {
+    await completed();
+    await postIpn(ipnBody({ payment_status: "Refunded", txn_id: "REF-1", parent_txn_id: TXN_ID, mc_gross: "" }));
+    expect(await stats()).toMatchObject({ cents: 0, supporters: 0 });
+    expect(await alerts()).toContain("[paypal ipn] refund amount unreadable, whole payment removed");
+  });
+
+  it("counts two different refunds that arrive together", async () => {
+    await completed();
+    await Promise.all([refund("-2.00", "REF-1"), refund("-3.00", "REF-2")]);
+    expect(await stats()).toMatchObject({ cents: 500, units: 5 });
+  });
+
+  it("applies a partial refund to a support recorded before refunds were tracked, after the schema ran again", async () => {
+    await query("UPDATE donations SET status = 'paid', tx_hash = ?, paid_at = ? WHERE id = ?", [TXN_ID, NOW, DONATION_ID]);
+    await mocks.db.exec(SCHEMA);
+    await refund("-2.00");
+    expect(await stats()).toMatchObject({ cents: 800, units: 8 });
+  });
+
+  it("deletes the refunds with the creator's account", async () => {
+    await completed();
+    await refund("-2.00");
+    await deleteAccount(CREATOR_ID, "self_service");
+    expect((await query("SELECT * FROM paypal_refunds")).rows).toEqual([]);
+  });
+
+  it("keeps tokens proportional for a support bought at an older rate", async () => {
+    await query("UPDATE donations SET units = 2, amount_cents = 1000 WHERE id = ?", [DONATION_ID]);
+    await completed();
+    await refund("-5.00");
+    expect(await stats()).toMatchObject({ cents: 500, units: 1 });
   });
 });
