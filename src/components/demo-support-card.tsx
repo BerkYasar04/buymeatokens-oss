@@ -6,6 +6,7 @@ import { SolidGlyph, PaymentMark } from "./glyph";
 import { play, prefetchSounds } from "@/lib/sound";
 import { SoundToggle } from "./sound-toggle";
 import { TokenCoin } from "./icons";
+import { METHOD_CHOICE, bundleTile } from "./support-controls";
 import { SUPPORT_BUNDLES, TOKEN_PRICE_CENTS } from "@/lib/pricing";
 
 type Status = "idle" | "pressing" | "processing" | "done";
@@ -15,11 +16,6 @@ type Point = { x: number; y: number };
 const PRICE = TOKEN_PRICE_CENTS / 100;
 const [FIRST, SECOND, THIRD] = SUPPORT_BUNDLES;
 
-/** The real support card's amount tile: lilac-soft with an iris edge when picked. */
-const tile = (active: boolean) =>
-  `flex h-[50px] min-w-0 flex-col items-center justify-center rounded-xl border text-center transition duration-200 ${
-    active ? "border-iris bg-lilac-soft ring-4 ring-iris/10" : "border-line bg-white hover:border-ink/30"
-  }`;
 const START_COUNT = 128;
 /** The bundle the scripted run picks. It is also the amount announced and added to the badge. */
 export const AUTOPLAY_UNITS = THIRD;
@@ -307,14 +303,14 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
                   setUnits(n);
                   setStatus("idle");
                 }}
-                className={tile(active)}
+                className={bundleTile("compact", active)}
               >
                 <span className="font-display text-base font-semibold leading-none tracking-[-0.04em] text-ink">{n}M</span>
                 <span className={`mt-1 text-[14px] font-medium leading-none ${active ? "text-iris-ink" : "text-muted"}`}>${n * PRICE}</span>
               </button>
             );
           })}
-          <button type="button" aria-pressed={custom} disabled={busy} onClick={() => { takeOver(); setCustom(true); setStatus("idle"); }} className={`${tile(custom)} text-sm font-semibold text-ink`}>Other</button>
+          <button type="button" aria-pressed={custom} disabled={busy} onClick={() => { takeOver(); setCustom(true); setStatus("idle"); }} className={`${bundleTile("compact", custom)} text-sm font-semibold text-ink`}>Other</button>
         </div>
 
         {custom && (
@@ -346,7 +342,7 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
 
         <div role="group" aria-label="Demo payment method" className="mt-3 grid grid-cols-2 gap-1 rounded-full bg-paper p-1">
           {(["paypal", "usdc"] as const).map((option) => (
-            <button key={option} type="button" aria-pressed={method === option} disabled={busy} onClick={() => { takeOver(); setMethod(option); setStatus("idle"); }} className={`inline-flex items-center justify-center gap-2 rounded-full py-1.5 text-sm font-semibold ${method === option ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
+            <button key={option} type="button" aria-pressed={method === option} disabled={busy} onClick={() => { takeOver(); setMethod(option); setStatus("idle"); }} className={`${METHOD_CHOICE} ${method === option ? "bg-white text-ink shadow-sm" : "text-muted"}`}>
               <PaymentMark method={option} className="size-3.5" />
               {option === "paypal" ? "PayPal" : "USDC"}
             </button>

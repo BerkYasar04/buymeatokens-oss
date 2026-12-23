@@ -7,6 +7,7 @@ import { Glyph, PaymentMark } from "@/components/glyph";
 import { ArrowUpRight } from "@/components/icons";
 import { SupporterPaymentNotice } from "@/components/payment-notices";
 import { SubmitButton } from "@/components/submit-button";
+import { METHOD_CHOICE, bundleTile } from "@/components/support-controls";
 import { formatUsd, shortName } from "@/lib/format";
 import { MAX_SUPPORT_UNITS, SUPPORT_BUNDLES, TOKEN_PRICE_CENTS, parseCustomUnits, supportCents } from "@/lib/pricing";
 import { reportVisit, visitContext } from "@/lib/visit-client";
@@ -17,12 +18,6 @@ const MESSAGE_MAX = 280;
 
 type Method = "card" | "paypal" | "usdc";
 const LABELS: Record<Method, string> = { card: "Card", paypal: "PayPal", usdc: "USDC" };
-
-/** A bundle, or the custom amount: lilac-soft with an iris edge when picked, like the setup's option tiles. */
-const tile = (active: boolean) =>
-  `flex h-[60px] min-w-0 flex-col items-center justify-center rounded-xl border text-center transition duration-200 ${
-    active ? "border-iris bg-lilac-soft ring-4 ring-iris/10" : "border-line bg-white hover:border-ink/30"
-  }`;
 
 export function SupportForm({
   username,
@@ -110,7 +105,7 @@ export function SupportForm({
                 setPreset(n);
                 setCustom("");
               }}
-              className={tile(active)}
+              className={bundleTile("regular", active)}
             >
               <span className="font-display text-lg font-semibold leading-none tracking-[-0.04em] text-ink">{n}M</span>
               <span className={`mt-1 text-[11px] font-medium ${active ? "text-iris-ink" : "text-muted"}`}>
@@ -119,7 +114,7 @@ export function SupportForm({
             </button>
           );
         })}
-        <label className={`${tile(Boolean(custom))} cursor-text`}>
+        <label className={`${bundleTile("regular", Boolean(custom))} cursor-text`}>
           <span className="flex items-baseline justify-center font-display text-lg font-semibold leading-none tracking-[-0.04em] max-[360px]:text-base">
             <input
               inputMode="numeric"
@@ -193,7 +188,7 @@ export function SupportForm({
               role="tab"
               aria-selected={method === m}
               onClick={() => setPicked(m)}
-              className={`inline-flex items-center justify-center gap-2 rounded-full py-2 text-sm font-semibold transition ${
+              className={`${METHOD_CHOICE} transition ${
                 method === m ? "bg-white text-ink shadow-[0_1px_3px_rgba(28,28,30,0.12)]" : "text-muted hover:text-ink"
               }`}
             >
