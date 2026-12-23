@@ -7,8 +7,9 @@ import { AppHeader } from "@/components/app-header";
 import { LegalFooter } from "@/components/legal-footer";
 import { accessCopy } from "@/lib/access-copy";
 import { Avatar } from "@/components/avatar";
+import { GithubSignInButton } from "@/components/github-sign-in-button";
 import { GithubSignInNote } from "@/components/github-sign-in-note";
-import { ArrowUpRight, GitHubIcon } from "@/components/icons";
+import { ArrowUpRight } from "@/components/icons";
 import { homePathFor, hasAccess, signupsGated } from "@/lib/access";
 import {
   PAYOUT_OPTIONS,
@@ -125,16 +126,7 @@ function StartPage({ referrer }: { referrer: User | null }) {
             ))}
           </ol>
           <GithubSignInNote />
-          <a
-            href={githubConfigured() ? "/api/auth/github" : "/login"}
-            className="btn-dark w-full justify-between py-4 pl-6 pr-5 max-[360px]:gap-2 max-[360px]:px-4"
-          >
-            <span className="inline-flex items-center gap-3 max-[360px]:gap-2">
-              <GitHubIcon />
-              Continue with GitHub
-            </span>
-            <ArrowUpRight />
-          </a>
+          <GithubSignInButton href={githubConfigured() ? "/api/auth/github" : "/login"} />
         </div>
       </main>
       <LegalFooter />
@@ -183,13 +175,7 @@ function StatusView({
           </p>
           {guest && status === "approved" && <GithubSignInNote className="mt-8 max-w-md" />}
           {guest && status === "approved" && (
-            <a href={signInHref} className="btn-dark mt-3 inline-flex gap-8 py-4 pl-6 pr-5">
-              <span className="inline-flex items-center gap-3">
-                <GitHubIcon />
-                Log in with GitHub
-              </span>
-              <ArrowUpRight />
-            </a>
+            <GithubSignInButton href={signInHref} label="Log in with GitHub" className="mt-3 gap-8" />
           )}
         </div>
         <div className="card space-y-5 p-6 sm:p-8">
