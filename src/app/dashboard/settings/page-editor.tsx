@@ -25,6 +25,7 @@ import { DISPLAY_NAME_MAX_LENGTH, parseProfileForm } from "@/lib/profile-form";
 import type { ReadmeBadgeNotice } from "@/lib/readme-badge";
 import { updateProfileAction } from "../actions";
 import { uploadAvatarAction } from "./avatar-actions";
+import { guardHistory } from "@/lib/history-guard";
 import { PhotoCropper } from "./photo-cropper";
 import { previewRepoStatsAction } from "./preview-actions";
 import { usePreviewing } from "./preview-scope";
@@ -948,9 +949,12 @@ export function PageEditor({
   const page = draftPage(saved, { ...draft, avatarUrl: photo?.url }, typed && typed.repo === typedRepo ? typed.stats : null);
   const firstName = shortName(page.name) || page.name;
 
-  // Leaving with unsaved changes asks first: closing or reloading the tab, and links to other pages of the site.
+  // Leaving with unsaved changes asks first: closing or reloading the tab, links to other pages of the site, and
+  // the browser's Back and Forward.
   useEffect(() => {
     if (!changed) return;
+    const leave = () => window.confirm("Leave without saving? Your changes to your page will be lost.");
+    const unguard = guardHistory(leave);
     const beforeUnload = (e: BeforeUnloadEvent) => {
       e.preventDefault();
       e.returnValue = "";
@@ -961,7 +965,7 @@ export function PageEditor({
       if (!(anchor instanceof HTMLAnchorElement) || anchor.target === "_blank" || anchor.hasAttribute("download")) return;
       const to = new URL(anchor.href, window.location.href);
       if (to.origin !== window.location.origin || (to.pathname === window.location.pathname && to.search === window.location.search)) return;
-      if (!window.confirm("Leave without saving? Your changes to your page will be lost.")) {
+      if (!leave()) {
         e.preventDefault();
         e.stopPropagation();
       }
@@ -969,6 +973,7 @@ export function PageEditor({
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", click, true);
     return () => {
+      unguard();
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", click, true);
     };
