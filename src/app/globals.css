@@ -61,6 +61,10 @@ html {
   color-scheme: light;
   scroll-behavior: smooth;
 }
+/* Links to a part of a page, and scripted scrolls that name no behaviour, jump instead of gliding. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
 
 body {
   background-color: var(--color-paper);

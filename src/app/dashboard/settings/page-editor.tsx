@@ -460,7 +460,7 @@ function PartForm({
     requestAnimationFrame(() => {
       const box = footer.current?.getBoundingClientRect();
       const limit = window.innerHeight - 112;
-      if (box && box.bottom > limit && box.top < window.innerHeight) window.scrollBy({ top: box.bottom - limit, behavior: "smooth" });
+      if (box && box.bottom > limit && box.top < window.innerHeight) window.scrollBy({ top: box.bottom - limit });
     });
   // After the fields' own layout effects, so the form is read as it first shows.
   useLayoutEffect(() => {
@@ -918,7 +918,7 @@ export function PageEditor({
       if (!isPart(id)) return;
       setPreviewing(false);
       if (id !== "avatar" && id !== "name") setOpen((current) => (current.includes(id) ? current : [...current, id]));
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "center", behavior: "smooth" }));
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "center" }));
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
@@ -1251,7 +1251,7 @@ export function PageEditor({
         onSave={save}
         onPreview={(on) => {
           setPreviewing(on);
-          document.getElementById("page-editor")?.scrollIntoView({ block: "start", behavior: "smooth" });
+          document.getElementById("page-editor")?.scrollIntoView({ block: "start" });
         }}
         onDiscard={startOver}
       />

@@ -106,7 +106,7 @@ export function PageSettings({ address, directory }: { address: Address; directo
       const id = decodeURIComponent(window.location.hash.slice(1));
       if (!isRowId(id)) return;
       setOpen(id);
-      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start", behavior: "smooth" }));
+      requestAnimationFrame(() => document.getElementById(id)?.scrollIntoView({ block: "start" }));
     };
     fromHash();
     window.addEventListener("hashchange", fromHash);
