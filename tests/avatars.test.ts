@@ -20,8 +20,11 @@ vi.mock("../src/lib/session", async () => {
   return { requireCreator: async () => users.getUserById(mocks.userId) };
 });
 
+import { hasLocalMatch } from "next/dist/shared/lib/match-local-pattern";
+import nextConfig from "../next.config";
 import { uploadAvatarAction } from "../src/app/dashboard/settings/avatar-actions";
 import { GET as avatarRoute } from "../src/app/api/avatar/[id]/route";
+import { deleteAccount } from "../src/lib/account-deletion";
 import { AVATAR_MAX_BYTES, avatarType, readAvatar, saveAvatar } from "../src/lib/avatars";
 import { SCHEMA, query } from "../src/lib/db";
 import { TERMS_VERSION } from "../src/lib/legal/config";
@@ -65,16 +68,58 @@ describe("uploaded photos", () => {
     const saved = await saveAvatar("maker", PNG, 1234);
     expect(saved).toEqual({ url: "http://localhost:3000/api/avatar/maker?v=1234" });
     expect((await getUserById("maker"))?.avatarUrl).toBe("http://localhost:3000/api/avatar/maker?v=1234");
-    expect(await readAvatar("maker")).toEqual({ type: "image/png", bytes: PNG });
+    expect(await readAvatar("maker")).toEqual({ type: "image/png", bytes: PNG, updatedAt: 1234 });
 
     const res = await avatarRoute(new Request("http://localhost/api/avatar/maker"), { params: Promise.resolve({ id: "maker" }) });
     expect(res.status).toBe(200);
     expect(res.headers.get("content-type")).toBe("image/png");
     expect(res.headers.get("x-content-type-options")).toBe("nosniff");
-    expect(res.headers.get("cache-control")).toContain("immutable");
     expect(new Uint8Array(await res.arrayBuffer())).toEqual(PNG);
     const missing = await avatarRoute(new Request("http://localhost/api/avatar/nobody"), { params: Promise.resolve({ id: "nobody" }) });
     expect(missing.status).toBe(404);
+  });
+
+  const get = (ifNoneMatch?: string) =>
+    avatarRoute(new Request("http://localhost/api/avatar/maker?v=1", { headers: ifNoneMatch ? { "If-None-Match": ifNoneMatch } : {} }), {
+      params: Promise.resolve({ id: "maker" }),
+    });
+
+  it("lets no cache keep a photo for long without asking again, and answers an unchanged one with 304", async () => {
+    await saveAvatar("maker", PNG, 1);
+    const first = await get();
+    expect(first.headers.get("cache-control")).toBe("public, max-age=60, s-maxage=300");
+    const etag = first.headers.get("etag")!;
+    for (const header of [etag, `W/${etag}`, `"other", ${etag}`]) {
+      const again = await get(header);
+      expect(again.status).toBe(304);
+      expect(again.headers.get("etag")).toBe(etag);
+      expect((await again.arrayBuffer()).byteLength).toBe(0);
+    }
+  });
+
+  it("answers the old address with the new photo after a replacement", async () => {
+    await saveAvatar("maker", PNG, 1);
+    const etag = (await get()).headers.get("etag")!;
+    await saveAvatar("maker", JPEG, 2);
+    const after = await get(etag);
+    expect(after.status).toBe(200);
+    expect(after.headers.get("etag")).not.toBe(etag);
+    expect(new Uint8Array(await after.arrayBuffer())).toEqual(JPEG);
+  });
+
+  it("answers 404, not to be stored, once the account is deleted", async () => {
+    await saveAvatar("maker", PNG, 1);
+    const etag = (await get()).headers.get("etag")!;
+    await deleteAccount("maker", "self_service");
+    const after = await get(etag);
+    expect(after.status).toBe(404);
+    expect(after.headers.get("cache-control")).toBe("no-store");
+  });
+
+  it("keeps uploaded photos out of the image optimizer", () => {
+    const patterns = nextConfig.images!.localPatterns!;
+    expect(hasLocalMatch(patterns, "/api/avatar/maker")).toBe(false);
+    expect(hasLocalMatch(patterns, "/ataturk/portrait.webp")).toBe(true);
   });
 
   it("isn't replaced by the GitHub avatar at the next sign-in", async () => {

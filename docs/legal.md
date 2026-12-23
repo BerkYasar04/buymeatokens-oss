@@ -47,6 +47,19 @@ recorded: Stripe and PayPal payments confirmed through the page and USDC transfe
 - GitHub OAuth tokens are never stored. Contacts in the email provider (Mailjet or Resend) aren't removed
   automatically.
 
+## Profile photos and caches
+
+An uploaded photo lives in the database (`user_avatars`) and goes with the account. What we control: `/api/avatar/<id>`
+lets browsers keep it for a minute and the CDN for five, then they ask again (a `304` if it hasn't changed, a `404`
+after deletion), so a deleted or replaced photo can still be served from a cache for a few minutes. The image optimizer
+isn't allowed to fetch it (`images.localPatterns`). Pages that show it are revalidated on upload and deletion, or
+within five minutes after an operator-script deletion.
+
+What we don't control: copies someone has already downloaded, such as a saved file or screenshot, a search engine's
+image cache (the photo's address is in the page's structured data), an image proxy like GitHub's or an email client's
+if someone linked the photo there, and browser copies kept under the earlier year-long cache header. Deleting the
+account can't recall those.
+
 ## Secrets
 
 Stripe keys stay AES-256-GCM encrypted and only their last four characters are ever shown. Secret keys (`sk_`) are
