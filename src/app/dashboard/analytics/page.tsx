@@ -69,7 +69,7 @@ export default async function AnalyticsPage({ searchParams }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal delay={60} className="lg:col-span-7">
-          <VisitsCard range={range} buckets={data.buckets} totals={data.totals} previous={data.previous} />
+          <VisitsCard key={range} range={range} buckets={data.buckets} totals={data.totals} previous={data.previous} />
         </Reveal>
         <Reveal delay={90} className="lg:col-span-5">
           <Funnel totals={data.totals} previous={data.previous} />
