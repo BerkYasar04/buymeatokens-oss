@@ -17,6 +17,7 @@ import { referralStats } from "@/lib/applications";
 import { planState } from "@/lib/billing";
 import { appUrl } from "@/lib/config";
 import { isContributor } from "@/lib/contributors";
+import { isSeededDemoCreator } from "@/lib/demo-seed";
 import { earningsHistory, getStats, goalReached as progressOf, listRecentPaid } from "@/lib/donations";
 import { visitorsSince } from "@/lib/page-visits";
 import { formatTokens, formatUsd, shortName } from "@/lib/format";
@@ -50,7 +51,7 @@ export default async function DashboardPage({ searchParams }: { searchParams: Pr
     progressOf(user),
     earningsHistory(user.id, mode),
     referralStats(user.id),
-    isContributor(user.login),
+    isContributor(isSeededDemoCreator(user) ? null : user.login),
     visitorsSince(user.id, Date.now() - 29 * 86_400_000).catch(() => null),
   ]);
   const setupDone = user.setupDoneAt !== null;

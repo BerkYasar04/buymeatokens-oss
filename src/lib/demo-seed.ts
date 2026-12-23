@@ -1,7 +1,9 @@
-import { isLocalDatabaseHost, query, type Arg } from "../../src/lib/db";
-import { encrypt } from "../../src/lib/crypto";
-import { TERMS_VERSION } from "../../src/lib/legal/config";
-import { SETUP_STEPS } from "../../src/lib/setup";
+import { devLoginEnabled } from "./config";
+import { encrypt } from "./crypto";
+import { isLocalDatabaseHost, query, type Arg } from "./db";
+import { TERMS_VERSION } from "./legal/config";
+import { SETUP_STEPS } from "./setup";
+import type { User } from "./users";
 
 // Demo data for local development (npm run db:seed, docs/development.md). Every row has a fixed id and is inserted with
 // ON CONFLICT DO NOTHING, so running it again changes nothing. Each creator signs in through the development login
@@ -12,6 +14,9 @@ import { SETUP_STEPS } from "../../src/lib/setup";
 
 const DAY = 86_400_000;
 const HOUR = 3_600_000;
+
+export const DEMO_SETUP_LOGIN = "demo-new";
+export const DEMO_DASHBOARD_LOGIN = "demo-full";
 
 /** The Stripe key of demo-stripe. Stripe refuses it; paste your own rk_test_ key to try a real test checkout. */
 export const DEMO_STRIPE_KEY = "rk_test_demo_seed_not_a_real_key";
@@ -28,7 +33,7 @@ type DemoCreator = {
 export const DEMO_CREATORS: DemoCreator[] = [
   {
     // Claimed a page, stopped before payments: signing in resumes the guided setup.
-    name: "demo-new",
+    name: DEMO_SETUP_LOGIN,
     displayName: "Nova Park",
     setupProgress: 1,
     ageDays: 1,
@@ -67,7 +72,7 @@ export const DEMO_CREATORS: DemoCreator[] = [
   },
   {
     // Everything filled in: monthly goal, thank-you note, socials, directory listing and the leaderboard.
-    name: "demo-full",
+    name: DEMO_DASHBOARD_LOGIN,
     displayName: "Lena Fischer",
     setupProgress: SETUP_STEPS.length,
     ageDays: 90,
@@ -141,16 +146,37 @@ export function seedDatabaseUrl(env: Record<string, string | undefined> = proces
   return url;
 }
 
+export function sampleDemoEnabled(): boolean {
+  if (!devLoginEnabled()) return false;
+  try {
+    seedDatabaseUrl();
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export function seedCreatorId(name: string): string {
+  return "seed-" + name;
+}
+
+export function isSeededDemoCreator(user: Pick<User, "id" | "authId">): boolean {
+  return DEMO_CREATORS.some(({ name }) => user.id === seedCreatorId(name) && user.authId === "dev:" + name);
+}
+
 export type SeedResult = { creators: number; supports: number; skipped: string[] };
 
 /** Inserts the demo creators and their support. Returns how many rows were new; a second run returns zeros. */
-export async function seedDemoData(now = Date.now()): Promise<SeedResult> {
+export async function seedDemoData(now = Date.now(), only?: string): Promise<SeedResult> {
+  const selected = only === undefined ? DEMO_CREATORS : DEMO_CREATORS.filter((c) => c.name === only);
+  if (!selected.length) throw new Error("Unknown demo creator");
+
   let creators = 0;
-  for (const c of DEMO_CREATORS) {
+  for (const c of selected) {
     const createdAt = now - c.ageDays * DAY;
     const done = c.setupProgress >= SETUP_STEPS.length;
     const values: Record<string, Arg | boolean> = {
-      id: `seed-${c.name}`,
+      id: seedCreatorId(c.name),
       auth_id: `dev:${c.name}`,
       login: c.name,
       email: `${c.name}@example.dev`,
@@ -185,22 +211,36 @@ export async function seedDemoData(now = Date.now()): Promise<SeedResult> {
   }
 
   // A demo name already taken by your own account (same username or login) keeps that account; its support is skipped.
-  const ids = DEMO_CREATORS.map((c) => `seed-${c.name}`);
-  const present = await query(`SELECT id FROM users WHERE id IN (${ids.map(() => "?").join(", ")})`, ids);
-  const have = new Set(present.rows.map((r) => String(r.id)));
-  const skipped = DEMO_CREATORS.map((c) => c.name).filter((name) => !have.has(`seed-${name}`));
+  const ids = selected.map((c) => seedCreatorId(c.name));
+  const present = await query(`SELECT id, auth_id FROM users WHERE id IN (${ids.map(() => "?").join(", ")})`, ids);
+  const authIds = new Map(present.rows.map((r) => [r.id, r.auth_id]));
+  const available = selected.filter((c) => authIds.get(seedCreatorId(c.name)) === "dev:" + c.name);
+  const skipped = selected.filter((c) => !available.includes(c)).map((c) => c.name);
 
   let supports = 0;
-  const price = new Map(DEMO_CREATORS.map((c) => [c.name, Number(c.columns.unit_price_cents ?? 500)]));
+  const price = new Map(available.map((c) => [c.name, Number(c.columns.unit_price_cents ?? 500)]));
   for (const s of demoSupport(now)) {
-    if (!have.has(`seed-${s.creator}`)) continue;
-    const creatorId = `seed-${s.creator}`;
+    const unitPrice = price.get(s.creator);
+    if (unitPrice === undefined) continue;
+    const creatorId = seedCreatorId(s.creator);
     const paid = s.status === "paid";
+    // Write the notification marker with the donation so a worker never sees an unmarked paid fixture.
+    // Include existing fixture rows so re-running can repair a missing marker from the old seed.
     const rs = await query(
-      `INSERT INTO donations (id, creator_id, stripe_mode, method, tx_hash, units, amount_cents, currency, supporter_name,
-         message, status, created_at, paid_at, reply, replied_at, liked_at)
-       VALUES (?, ?, ?, ?, ?, ?, ?, 'usd', ?, ?, ?, ?, ?, ?, ?, ?)
-       ON CONFLICT DO NOTHING`,
+      `WITH added AS (
+         INSERT INTO donations (id, creator_id, stripe_mode, method, tx_hash, units, amount_cents, currency, supporter_name,
+           message, status, created_at, paid_at, reply, replied_at, liked_at)
+         VALUES (?, ?, ?, ?, ?, ?, ?, 'usd', ?, ?, ?, ?, ?, ?, ?, ?)
+         ON CONFLICT DO NOTHING RETURNING id, creator_id, status
+       ), demo_rows AS (
+         SELECT id, creator_id, status FROM added
+         UNION ALL
+         SELECT id, creator_id, status FROM donations WHERE id = ? AND creator_id = ? AND NOT EXISTS (SELECT 1 FROM added)
+       ), notifications AS (
+         INSERT INTO support_notifications (donation_id, creator_id, status, attempted_at)
+         SELECT id, creator_id, 'skipped', ? FROM demo_rows WHERE status = 'paid' ON CONFLICT DO NOTHING
+       )
+       SELECT count(*)::int AS count FROM added`,
       [
         `seed-${s.id}`,
         creatorId,
@@ -208,7 +248,7 @@ export async function seedDemoData(now = Date.now()): Promise<SeedResult> {
         s.method,
         s.txHash ?? null,
         s.units,
-        s.units * (price.get(s.creator) ?? 500),
+        s.units * unitPrice,
         s.supporterName ?? "",
         s.message ?? "",
         s.status,
@@ -217,16 +257,12 @@ export async function seedDemoData(now = Date.now()): Promise<SeedResult> {
         s.reply ?? null,
         s.reply ? s.at + HOUR : null,
         s.liked ? s.at + HOUR : null,
+        `seed-${s.id}`,
+        creatorId,
+        now,
       ],
     );
-    supports += rs.rowsAffected;
-    if (paid) {
-      await query(
-        `INSERT INTO support_notifications (donation_id, creator_id, status, attempted_at)
-         VALUES (?, ?, 'skipped', ?) ON CONFLICT DO NOTHING`,
-        [`seed-${s.id}`, creatorId, now],
-      );
-    }
+    supports += Number(rs.rows[0].count);
   }
   return { creators, supports, skipped };
 }

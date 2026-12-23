@@ -9,7 +9,7 @@ import { loadEnvConfig } from "@next/env";
 
 async function main() {
   loadEnvConfig(process.cwd(), true);
-  const { DEMO_CREATORS, seedDatabaseUrl, seedDemoData } = await import("./lib/demo-seed");
+  const { DEMO_CREATORS, seedDatabaseUrl, seedDemoData } = await import("../src/lib/demo-seed");
   const { hostname, pathname } = new URL(seedDatabaseUrl());
   console.log(`Database: ${hostname}${pathname}`);
 

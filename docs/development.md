@@ -113,16 +113,31 @@ Open http://localhost:3000. The first request creates the tables.
 
 To see a page without lifetime free access, set `EARLY_ACCESS_OPEN=false` before you create it.
 
-## Demo data (optional)
+## Local demo logins
 
-To skip the clicking, fill the local database with demo creators:
+With `DEV_LOGIN=true`, open **Log in** and choose a path:
+
+- **Continue without GitHub** signs in with the name you enter. Pick an unused name to start with an empty account and
+  walk through every setup step.
+- **Open sample dashboard** signs in as `demo-full`. It adds this creator and its sample support on first use so you can
+  see the earnings, goal and supporter activity immediately.
+- **Try guided setup** signs in as `demo-new` with its page name already claimed, so it opens on **Choose the project
+  people will support**. You can browse, search and select sample repositories with fixed descriptions and star counts
+  without GitHub credentials or an internet connection.
+
+Sign out to switch paths. The sample buttons are available in development with a local database. Signing in again
+resumes your saved progress and preserves edits. If a sample name is already in use by another account, that account
+keeps its name and data.
+
+## Seed all demo creators from the command line
+
+To install all four fixture accounts at once, run:
 
 ```bash
 npm run db:seed
 ```
 
-It adds four creators, each at a different stage, plus paid and pending support. Sign in with **"Continue without
-GitHub"** and type one of the names:
+Sign in with **Continue without GitHub** and enter one of these names to revisit any seeded account:
 
 | Name | What it has |
 |---|---|

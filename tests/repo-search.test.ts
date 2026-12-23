@@ -4,6 +4,7 @@ import type { User } from "../src/lib/users";
 const mocks = vi.hoisted(() => ({ user: null as User | null }));
 vi.mock("../src/lib/session", () => ({ getCurrentUser: async () => mocks.user }));
 import { searchProjectRepos, topRepos } from "../src/lib/github";
+import { projectReposFor } from "../src/lib/project-repos";
 import { PROJECT_REPOS_ERROR } from "../src/lib/repo-search";
 import { GET } from "../src/app/api/github/repos/route";
 
@@ -109,5 +110,33 @@ describe("repository search endpoint", () => {
     const response = await GET(new Request("https://example.com/api/github/repos?q=token"));
     expect(response.status).toBe(502);
     expect(await response.json()).toEqual({ repos: [], error: PROJECT_REPOS_ERROR });
+  });
+  it("lists and filters deterministic sample repos without contacting GitHub", async () => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEV_LOGIN", "true");
+    vi.stubEnv("POSTGRES_URL", "postgres://u:p@localhost/demo");
+    vi.stubEnv("PROD_POSTGRES_URL", undefined);
+    const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+    vi.stubGlobal("fetch", fetch);
+    const user = { ...mocks.user!, id: "seed-demo-new", login: "demo-new", authId: "dev:demo-new" };
+    mocks.user = user;
+
+    const { repos } = await projectReposFor(user);
+    expect(repos.map(({ name, stars }) => [name, stars])).toEqual([
+      ["docsmith", 128], ["tiny-lint", 42], ["token-counter", 7],
+    ]);
+    expect(repos.every(({ description }) => description.length > 0)).toBe(true);
+
+    const response = await GET(new Request("https://example.com/api/github/repos?q=TOKEN"));
+    expect(await response.json()).toEqual({ repos: [repos[2]] });
+    const missing = await GET(new Request("https://example.com/api/github/repos?q=missing"));
+    expect(await missing.json()).toEqual({ repos: [] });
+
+    mocks.user = { ...user, id: "regular-dev-account" };
+    expect(await (await GET(new Request("https://example.com/api/github/repos"))).json()).toEqual({ repos: [] });
+    mocks.user = user;
+    vi.stubEnv("NODE_ENV", "production");
+    expect(await (await GET(new Request("https://example.com/api/github/repos"))).json()).toEqual({ repos: [] });
+    expect(fetch).not.toHaveBeenCalled();
   });
 });

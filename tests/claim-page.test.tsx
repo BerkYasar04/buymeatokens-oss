@@ -9,7 +9,7 @@ import SetupStepPage from "../src/app/onboarding/[step]/page";
 import { mostStarredRepoName } from "../src/lib/github";
 
 beforeEach(() => {
-  mocks.user = { login: "OctoMaker", username: null, displayName: "Maker", setupProgress: 0, setupDoneAt: null } as User;
+  mocks.user = { authId: "github:42", login: "OctoMaker", username: null, displayName: "Maker", setupProgress: 0, setupDoneAt: null } as User;
   vi.stubEnv("GATED_SIGNUPS", "false");
 });
 afterEach(() => {
@@ -67,6 +67,14 @@ describe("claim page defaults and suggestions", () => {
     expect(html).toContain("existing-maker");
     expect(html).not.toContain('id="username"');
     expect(html).not.toContain('name="acceptPrivacy"');
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
+  it("uses the local name without a GitHub lookup for a development login", async () => {
+    const fetch = vi.fn();
+    vi.stubGlobal("fetch", fetch);
+    mocks.user.authId = "dev:octomaker";
+    expect(await claimPage()).toContain(">octomaker</button>");
     expect(fetch).not.toHaveBeenCalled();
   });
 });

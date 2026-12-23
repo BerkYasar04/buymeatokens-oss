@@ -9,6 +9,7 @@ import { GithubSignInNote } from "@/components/github-sign-in-note";
 import { LegalFooter } from "@/components/legal-footer";
 import { SignedInHint } from "@/components/signed-in";
 import { devLoginEnabled, githubConfigured } from "@/lib/config";
+import { DEMO_DASHBOARD_LOGIN, DEMO_SETUP_LOGIN, sampleDemoEnabled } from "@/lib/demo-seed";
 import { first } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 
@@ -18,6 +19,7 @@ export const dynamic = "force-dynamic";
 const ERRORS: Record<string, string> = {
   oauth: "GitHub login didn't go through. Please try again.",
   github_not_configured: "GitHub login isn't configured yet. Set GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET.",
+  sample_name_taken: "That sample account name is already in use. Choose another login.",
 };
 
 export default async function LoginPage({
@@ -91,6 +93,18 @@ export default async function LoginPage({
               <input name="name" placeholder="any-name" defaultValue="demo" className="field font-mono" />
               <button type="submit" className="btn-line w-full">
                 Continue without GitHub
+              </button>
+            </form>
+          )}
+
+          {sampleDemoEnabled() && (
+            <form action="/api/auth/dev" method="post" className="space-y-3 rounded-2xl border border-dashed border-ink/20 p-4">
+              <p className="eyebrow">Sample data</p>
+              <button type="submit" name="sample" value={DEMO_DASHBOARD_LOGIN} className="btn-line w-full">
+                Open sample dashboard
+              </button>
+              <button type="submit" name="sample" value={DEMO_SETUP_LOGIN} className="btn-line w-full">
+                Try guided setup
               </button>
             </form>
           )}

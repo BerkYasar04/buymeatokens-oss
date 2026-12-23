@@ -6,9 +6,10 @@ import { LegalMarkdown } from "@/components/legal-document";
 import { hasAccess } from "@/lib/access";
 import { getApplicationForUser } from "@/lib/applications";
 import { appUrl } from "@/lib/config";
-import { mostStarredRepoName, searchProjectRepos } from "@/lib/github";
+import { mostStarredRepoName } from "@/lib/github";
 import { getLegalDocument } from "@/lib/legal/documents";
 import { storedStripeKeyLast4 } from "@/lib/payment-secrets";
+import { canSearchProjectRepos, projectReposFor } from "@/lib/project-repos";
 import { MOVED_STEPS, SETUP_STEPS, canOpenStep, isSetupSlug, previousSlug, resumePath, stepPath, type SetupSlug } from "@/lib/setup";
 import { requireUser } from "@/lib/session";
 import type { GlyphName } from "@/components/glyph";
@@ -38,7 +39,7 @@ async function stepForm(step: SetupSlug, user: User, nav: StepNav, host: string)
 
   switch (step) {
     case "name": {
-      const repoName = !user.username && user.login ? await mostStarredRepoName(user.login) : null;
+      const repoName = !user.username && user.login && user.authId.startsWith("github:") ? await mostStarredRepoName(user.login) : null;
       const suggestions = [...new Set([suggestUsername(user.login), suggestUsername(repoName)].filter(Boolean))];
       return (
         <NameStep
@@ -55,13 +56,13 @@ async function stepForm(step: SetupSlug, user: User, nav: StepNav, host: string)
       );
     }
     case "project": {
-      const result = user.login ? await searchProjectRepos(user.login) : { repos: [] };
+      const result = await projectReposFor(user);
       return (
         <ProjectStep
           defaultUrl={user.projectUrl ?? application?.projectUrl ?? ""}
           defaultName={user.projectName ?? application?.projectName ?? ""}
           repos={result.repos}
-          searchEnabled={Boolean(user.login)}
+          searchEnabled={canSearchProjectRepos(user)}
           reposError={result.error ?? null}
           nav={nav}
         />
