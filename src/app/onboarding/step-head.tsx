@@ -18,5 +18,5 @@ export function StepHead({ icon, title, intro }: { icon: GlyphName; title: strin
 
 /** Padding shared by every step; keyed by the step so each one mounts fresh and rises in. */
 export function StepBody({ children }: { children: ReactNode }) {
-  return <div className="stagger px-5 pb-6 pt-7 sm:px-10 sm:pb-9 sm:pt-10">{children}</div>;
+  return <div className="stagger form-inset form-inset-step">{children}</div>;
 }

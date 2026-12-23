@@ -378,7 +378,7 @@ export function PaymentsStep({
                   if (!isOpen) setOpens((count) => ({ ...count, [key]: count[key] + 1 }));
                   setOpen(isOpen ? null : key);
                 }}
-                className="flex w-full items-center gap-3.5 p-3.5 text-left"
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white">
                   <PaymentMark method={key} className={`size-5 ${info.color}`} />

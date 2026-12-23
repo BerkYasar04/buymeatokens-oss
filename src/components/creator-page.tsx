@@ -170,7 +170,7 @@ export function CreatorPageBody({
             <h2 className="text-2xl font-semibold leading-tight tracking-tight sm:text-[28px]">
               Supporters <span className="text-muted">{page.stats.supporters}</span>
             </h2>
-            <div className="mt-4 rounded-[18px] border border-line bg-white p-5 sm:p-7">
+            <div className="card-inset mt-4 rounded-[18px] border border-line bg-white">
               {/* No reveal of its own on the page: it shows with the supporters card around it. */}
               {(edit ?? ((_part: EditablePart, content: ReactNode | null) => content))(
                 "thank-you",

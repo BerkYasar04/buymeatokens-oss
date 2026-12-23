@@ -77,7 +77,7 @@ export function VisitsCard({
       : [0, 10, 20, 29].map((i) => ({ i, text: i === 29 ? "Today" : dayLabel(buckets[i].start) }));
 
   return (
-    <div className="relative h-full overflow-hidden rounded-[18px] bg-night p-6 text-white max-[360px]:p-5 sm:p-8">
+    <div className="card-inset relative h-full overflow-hidden rounded-[18px] bg-night text-white">
       <div aria-hidden className="pointer-events-none absolute -bottom-40 -left-32 size-[420px] rounded-full border border-white/[0.06]" />
       <div aria-hidden className="pointer-events-none absolute -bottom-56 -left-10 size-[420px] rounded-full border border-white/[0.04]" />
 

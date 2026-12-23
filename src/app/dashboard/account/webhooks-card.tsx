@@ -37,7 +37,7 @@ export function WebhooksCard({ endpoints }: { endpoints: EndpointView[] }) {
   const shown = other.error || other.message ? other : added;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+    <div className="card card-compact space-y-4">
       {endpoints.length > 0 && (
         <ul className="divide-y divide-line">
           {endpoints.map((e) => (

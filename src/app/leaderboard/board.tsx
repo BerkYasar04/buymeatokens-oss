@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { retryList } from "@/app/actions/retry-list";
 import { Avatar } from "@/components/avatar";
+import { EmptyState } from "@/components/empty-state";
 import { ArrowUpRight } from "@/components/icons";
 import { SignedInSwitch } from "@/components/signed-in-switch";
 import { formatTokens } from "@/lib/format";
@@ -25,17 +26,13 @@ async function load<T>(tag: string, period: Period, rows: Promise<T>): Promise<T
 /** The empty-state card for something that couldn't be loaded. "Try again" reads fresh: the page itself is cached. */
 function Unavailable({ title, hint, href }: { title: string; hint: string; href: string }) {
   return (
-    <div className="mt-8 rounded-2xl border border-line bg-white p-6">
+    <EmptyState title={title} hint={hint}>
       {/* Not an empty board, so keep it out of the index (the page may be a cached build). */}
       <meta name="robots" content="noindex" />
-      <p className="font-semibold text-ink">{title}</p>
-      <p className="mt-1 text-sm text-muted">{hint}</p>
-      <div className="mt-4">
-        <form action={retryList.bind(null, href)}>
-          <button type="submit" className="btn-dark inline-flex cursor-pointer px-5 py-2.5 text-[13px]">Try again</button>
-        </form>
-      </div>
-    </div>
+      <form action={retryList.bind(null, href)}>
+        <button type="submit" className="btn-dark inline-flex cursor-pointer px-5 py-2.5 text-[13px]">Try again</button>
+      </form>
+    </EmptyState>
   );
 }
 
@@ -124,16 +121,12 @@ export async function Board({ period }: { period: Period }) {
           // Nobody is ranked, which is true; only the projects to discover couldn't be loaded.
           <Unavailable title={noSupport} hint="Projects to discover are unavailable right now." href={tab.href} />
         ) : entries.length === 0 ? (
-          <div className="mt-8 rounded-2xl border border-line bg-white p-6">
-            <p className="font-semibold text-ink">Nobody is on the board yet.</p>
-            <p className="mt-1 text-sm text-muted">Creators appear once they receive support, and can leave it from their Account page.</p>
-            <div className="mt-4">
-              <SignedInSwitch
-                signedOut={<Link href="/apply" className="btn-dark inline-flex px-5 py-2.5 text-[13px]">Create your page</Link>}
-                signedIn={<Link href="/dashboard/account#leaderboard" className="btn-dark inline-flex px-5 py-2.5 text-[13px]">Open Account settings</Link>}
-              />
-            </div>
-          </div>
+          <EmptyState title="Nobody is on the board yet." hint="Creators appear once they receive support, and can leave it from their Account page.">
+            <SignedInSwitch
+              signedOut={<Link href="/apply" className="btn-dark inline-flex px-5 py-2.5 text-[13px]">Create your page</Link>}
+              signedIn={<Link href="/dashboard/account#leaderboard" className="btn-dark inline-flex px-5 py-2.5 text-[13px]">Open Account settings</Link>}
+            />
+          </EmptyState>
         ) : (
           <ol className={`mt-8 ${LIST}`}>
             {entries.map((e) => (

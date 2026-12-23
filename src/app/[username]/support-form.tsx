@@ -81,7 +81,7 @@ export function SupportForm({
   const arrow = <ArrowUpRight className="size-3.5 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />;
 
   return (
-    <div className="rounded-[18px] border border-line bg-white p-6 shadow-[0_30px_70px_-40px_rgba(28,28,30,0.45)] sm:p-7">
+    <div className="card-inset rounded-[18px] border border-line bg-white shadow-[0_30px_70px_-40px_rgba(28,28,30,0.45)]">
       <div className="flex items-center gap-3.5">
         <Avatar name={displayName} url={avatarUrl} className="size-11 text-sm" />
         <div className="min-w-0">

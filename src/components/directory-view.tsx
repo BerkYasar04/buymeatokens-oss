@@ -3,6 +3,7 @@ import { retryList } from "@/app/actions/retry-list";
 import { cardLines } from "@/lib/creator-card";
 import { CATEGORIES, LANGUAGES, QUERY_MAX, QUERY_MIN, type DirectoryEntry, type DirectoryResult, type DirectoryUnavailable } from "@/lib/directory";
 import { Avatar } from "./avatar";
+import { EmptyState } from "./empty-state";
 import { Message } from "./form-message";
 import { PageTitle } from "./page-title";
 
@@ -91,24 +92,22 @@ export function DirectoryView({ result }: { result: DirectoryResult | DirectoryU
       </div>
 
       {unavailable ? (
-        <div className="card mt-8 p-8 text-center sm:p-12">
+        <EmptyState title="The directory is unavailable." hint="We couldn't load projects. Try again in a moment.">
           {/* Not an empty directory, so keep it out of the index (the page may be a cached build). */}
           <meta name="robots" content="noindex" />
-          <p className="font-display text-xl font-semibold tracking-[-0.03em]">The directory is unavailable.</p>
-          <p className="mt-2 text-sm text-muted">We couldn't load projects. Try again in a moment.</p>
           {filtered || filters.page > 1 ? (
-            <Link href={pageHref(filters, filters.page)} className="link-arrow mt-5">
+            <Link href={pageHref(filters, filters.page)} className="link-arrow">
               Try again
             </Link>
           ) : (
             // The unfiltered page is cached, so a link back to it could show this same card again.
             <form action={retryList.bind(null, "/directory")}>
-              <button type="submit" className="link-arrow mt-5 cursor-pointer">
+              <button type="submit" className="link-arrow cursor-pointer">
                 Try again
               </button>
             </form>
           )}
-        </div>
+        </EmptyState>
       ) : entries.length > 0 ? (
         <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => (
@@ -118,17 +117,14 @@ export function DirectoryView({ result }: { result: DirectoryResult | DirectoryU
           ))}
         </ul>
       ) : (
-        <div className="card mt-8 p-8 text-center sm:p-12">
-          <p className="font-display text-xl font-semibold tracking-[-0.03em]">
-            {filtered ? "No projects match." : "No projects listed yet."}
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            {filtered ? "Try a different word, or clear the filters." : "Creators can list theirs from their page settings."}
-          </p>
-          <Link href={filtered ? "/directory" : "/apply"} className="link-arrow mt-5">
+        <EmptyState
+          title={filtered ? "No projects match." : "No projects listed yet."}
+          hint={filtered ? "Try a different word, or clear the filters." : "Creators can list theirs from their page settings."}
+        >
+          <Link href={filtered ? "/directory" : "/apply"} className="link-arrow">
             {filtered ? "Clear search" : "Create your page"}
           </Link>
-        </div>
+        </EmptyState>
       )}
 
       {(filters.page > 1 || hasNext) && (

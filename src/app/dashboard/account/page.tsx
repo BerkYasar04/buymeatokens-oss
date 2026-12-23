@@ -43,7 +43,7 @@ export default async function AccountPage() {
       </PageTitle>
 
       <Section id="emails" title="Emails">
-        <div className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className="card card-compact flex flex-wrap items-center gap-x-4 gap-y-2">
           <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-lilac text-ink">
             <Glyph name="bell" strokeWidth={2} className="size-5" />
           </span>
@@ -62,7 +62,7 @@ export default async function AccountPage() {
       </Section>
 
       <Section id="discord" title="Discord">
-        <div className="rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className="card card-compact">
           <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
             <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-lilac text-ink">
               <Glyph name="webhook" strokeWidth={2} className="size-5" />
@@ -90,7 +90,7 @@ export default async function AccountPage() {
       </Section>
 
       <Section id="leaderboard" title="Leaderboard">
-        <div className="flex items-center gap-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+        <div className="card card-compact flex items-center gap-4">
           <span className="grid size-11 shrink-0 place-items-center rounded-[14px] bg-lilac text-ink">
             <Glyph name="trophy" strokeWidth={2} className="size-5" />
           </span>
@@ -160,7 +160,7 @@ export default async function AccountPage() {
           )}
           .
         </p>
-        <div className="rounded-2xl border border-red-200 bg-white p-5 sm:p-6">
+        <div className="card card-inset border-red-200">
           <DeleteAccountForm confirmName={deletionConfirmationName(user)} />
         </div>
       </Section>

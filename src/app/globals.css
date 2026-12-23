@@ -98,8 +98,31 @@ body {
   .eyebrow {
     @apply text-sm font-medium normal-case tracking-normal text-muted;
   }
+  /* Insets by role: the space inside a panel's own edge (page gutters are .wrap's). Pill buttons, avatars and image
+     masks keep their own shapes.
+     Standard card: .card (16px corners) with .card-inset (20px, 24px from sm). Compact card: .card with
+     .card-compact. Field: .field (12px corners). Dialog: .dialog-card (20px corners). */
   .card {
     @apply rounded-2xl border border-line bg-white;
+  }
+  .card-inset {
+    @apply p-5 sm:p-6;
+  }
+  .card-compact {
+    @apply p-4;
+  }
+  .dialog-card {
+    @apply rounded-[20px] border border-line bg-white;
+  }
+  /* The application and setup form shell. A setup step adds room on top for the card's progress line. */
+  .form-card {
+    @apply rounded-[20px] border border-line bg-white shadow-[0_30px_70px_-40px_rgba(28,28,30,0.35)];
+  }
+  .form-inset {
+    @apply p-5 sm:p-8;
+  }
+  .form-inset-step {
+    @apply pt-7 sm:pt-10;
   }
   .field {
     @apply w-full rounded-xl border border-line bg-white px-3.5 py-2.5 text-sm text-ink outline-none transition placeholder:text-zinc-400 focus:border-iris focus:ring-4 focus:ring-iris/15 aria-invalid:border-red-300 aria-invalid:focus:border-red-500 aria-invalid:focus:ring-red-100;

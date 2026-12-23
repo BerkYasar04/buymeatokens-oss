@@ -419,7 +419,7 @@ describe("the page", () => {
       expect(html).toContain('value="engine"');
       expect(html).toContain('<option selected="">AI &amp; ML</option>');
       expect(html).toContain('<option selected="">Go</option>');
-      expect(html).toContain('class="link-arrow mt-5" href="/directory/search?q=engine&amp;category=AI+%26+ML&amp;language=Go&amp;page=2">Try again');
+      expect(html).toContain('class="link-arrow" href="/directory/search?q=engine&amp;category=AI+%26+ML&amp;language=Go&amp;page=2">Try again');
       expect(html).not.toContain("No projects match.");
     });
 

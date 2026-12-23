@@ -41,7 +41,7 @@ export function ApplyForm({
   const v = { ...defaults, ...state.values };
 
   return (
-    <form action={action} onInput={onInput} className="card space-y-6 p-6 shadow-[0_30px_70px_-40px_rgba(28,28,30,0.35)] sm:p-8">
+    <form action={action} onInput={onInput} className="form-card form-inset space-y-6">
       <input type="text" name="website" tabIndex={-1} autoComplete="off" aria-hidden className="hidden" />
       {askGithub && (
         <div>
