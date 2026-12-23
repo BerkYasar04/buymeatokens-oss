@@ -88,7 +88,7 @@ export default async function Home() {
           <div className="mb-8 md:mb-12">
             <RevealLines className="display text-[clamp(2.5rem,5vw,4.5rem)]" lines={["See it in action."]} />
           </div>
-          <div className="relative overflow-hidden rounded-[18px] bg-night px-6 py-12 text-white max-[360px]:px-4 sm:px-12 md:px-20 md:py-16">
+          <div className="relative overflow-hidden rounded-[18px] bg-night px-[clamp(1rem,calc(1rem+(100vw-360px)/3),1.5rem)] py-12 text-white sm:px-12 md:px-20 md:py-16">
             <div
               aria-hidden
               className="pointer-events-none absolute -bottom-72 -left-52 size-[560px] rounded-full border border-white/[0.06]"

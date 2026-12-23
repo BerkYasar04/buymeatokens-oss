@@ -267,11 +267,12 @@ export function DemoSupportCard({ className = "" }: { className?: string }) {
 
   return (
     <div className={`w-full max-w-[380px] ${className}`}>
+      {/* The card and page.tsx's panel grow their insets together by 1px per 1px of screen, from 360px to 384px. */}
       <div
         ref={cardRef}
         onPointerDown={takeOver}
         onFocusCapture={takeOver}
-        className="relative rounded-[18px] border border-line bg-white p-5 text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)] max-[360px]:p-4"
+        className="relative rounded-[18px] border border-line bg-white p-[clamp(1rem,calc(1rem+(100vw-360px)/6),1.25rem)] text-ink shadow-[0_40px_80px_-30px_rgba(0,0,0,0.6)]"
       >
         <div className="flex items-center gap-3">
           <Image
