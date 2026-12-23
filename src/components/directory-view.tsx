@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { retryList } from "@/app/actions/retry-list";
 import { cardLines } from "@/lib/creator-card";
-import { CATEGORIES, LANGUAGES, QUERY_MAX, type DirectoryEntry, type DirectoryResult, type DirectoryUnavailable } from "@/lib/directory";
+import { CATEGORIES, LANGUAGES, QUERY_MAX, QUERY_MIN, type DirectoryEntry, type DirectoryResult, type DirectoryUnavailable } from "@/lib/directory";
 import { Avatar } from "./avatar";
+import { Message } from "./form-message";
 import { PageTitle } from "./page-title";
 
 const SELECT = "field h-11 py-0";
@@ -63,14 +64,17 @@ export function DirectoryView({ result }: { result: DirectoryResult | DirectoryU
         Projects whose creators chose to be listed. Search by name or description, or filter by category and language.
       </PageTitle>
 
-      <form action="/directory/search" role="search" className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+      <div className="mt-10">
+      <form action="/directory/search" role="search" className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
         <input
           type="search"
           name="q"
-          defaultValue={filters.q}
+          defaultValue={filters.typed}
           maxLength={QUERY_MAX}
           placeholder="Search projects"
           aria-label="Search projects"
+          aria-invalid={filters.tooShort || undefined}
+          aria-describedby={filters.tooShort ? "directory-q-error" : undefined}
           className="field h-11 py-0"
         />
         <select name="category" defaultValue={filters.category} aria-label="Category" className={SELECT}>
@@ -83,6 +87,8 @@ export function DirectoryView({ result }: { result: DirectoryResult | DirectoryU
         </select>
         <button type="submit" className="btn-dark h-11 py-0">Search</button>
       </form>
+      {filters.tooShort && <Message id="directory-q-error" className="mt-2">Type at least {QUERY_MIN} characters to search.</Message>}
+      </div>
 
       {unavailable ? (
         <div className="card mt-8 p-8 text-center sm:p-12">

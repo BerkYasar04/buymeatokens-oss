@@ -20,7 +20,8 @@ export function lastPage(total: number): number {
   return Math.min(Math.max(Math.ceil(total / PAGE_SIZE), 1), MAX_PAGE);
 }
 
-export type DirectoryFilters = { q: string; category: string; language: string; page: number };
+/** `q` is the search that applies. `typed` is what was entered, kept for the field; `tooShort` marks a query under QUERY_MIN, which `q` leaves out. */
+export type DirectoryFilters = { q: string; typed: string; tooShort: boolean; category: string; language: string; page: number };
 
 export type DirectoryEntry = {
   username: string;
@@ -34,15 +35,18 @@ export type DirectoryEntry = {
 
 export type DirectoryResult = { filters: DirectoryFilters; entries: DirectoryEntry[]; hasNext: boolean };
 
-/** Raw query-string values to safe filters: a too-short search is ignored, values outside the lists are dropped. */
+/** Raw query-string values to safe filters: a too-short search is not applied but stays in `typed`, values outside the lists are dropped. */
 export function parseFilters(input: { q?: unknown; category?: unknown; language?: unknown; page?: unknown }): DirectoryFilters {
   const text = (v: unknown) => (typeof v === "string" || Array.isArray(v) ? first(v as string | string[]) ?? "" : "");
   const q = Array.from(oneLine(text(input.q), 1000)).slice(0, QUERY_MAX).join("").trim();
   const category = text(input.category);
   const language = text(input.language);
   const page = /^\d{1,3}$/.test(text(input.page)) ? Number(text(input.page)) : 1;
+  const tooShort = q !== "" && Array.from(q).length < QUERY_MIN;
   return {
-    q: Array.from(q).length >= QUERY_MIN ? q : "",
+    q: tooShort ? "" : q,
+    typed: q,
+    tooShort,
     category: CATEGORIES.includes(category) ? category : "",
     language: LANGUAGES.includes(language) ? language : "",
     page: Math.min(Math.max(page, 1), MAX_PAGE),

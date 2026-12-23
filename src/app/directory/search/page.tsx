@@ -15,8 +15,9 @@ export default async function DirectorySearchPage({
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   const params = await searchParams;
-  const { q, category, language, page } = parseFilters(params);
-  if (!q && !category && !language && page === 1) redirect("/directory");
+  const { q, tooShort, category, language, page } = parseFilters(params);
+  // A too-short search stays on this page so the typed text and its message are not lost.
+  if (!q && !tooShort && !category && !language && page === 1) redirect("/directory");
   const result = await loadDirectory(params);
   return (
     <>
