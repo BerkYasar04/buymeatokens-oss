@@ -37,6 +37,9 @@ function Piece({
   );
 }
 
+/** The headline as one sentence; the coin button between its halves is not part of the heading's name. */
+export const HERO_SLOGAN = "You ship the code. They cover the AI tokens.";
+
 const LABEL = "text-[14px] font-medium leading-none text-muted";
 const VALUE = "font-display text-[17px] font-semibold leading-none tracking-[-0.03em] text-ink";
 
@@ -84,6 +87,7 @@ export function HomeHero({ creators }: { creators: CreatorChip[] }) {
 
           <RevealLines
             as="h1"
+            label={HERO_SLOGAN}
             afterLoad
             delay={120}
             stagger={140}
