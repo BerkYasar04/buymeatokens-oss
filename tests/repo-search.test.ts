@@ -3,7 +3,7 @@ import type { User } from "../src/lib/users";
 
 const mocks = vi.hoisted(() => ({ user: null as User | null }));
 vi.mock("../src/lib/session", () => ({ getCurrentUser: async () => mocks.user }));
-import { searchProjectRepos } from "../src/lib/github";
+import { searchProjectRepos, topRepos } from "../src/lib/github";
 import { PROJECT_REPOS_ERROR } from "../src/lib/repo-search";
 import { GET } from "../src/app/api/github/repos/route";
 
@@ -15,13 +15,13 @@ beforeEach(() => {
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
 describe("project repository discovery", () => {
-  it("requests the top three public non-forks across the account, ordered by stars", async () => {
-    const fetch = vi.fn().mockResolvedValue(Response.json({ items: [repo("small", 4), repo("popular", 600), repo("middle", 30), repo("last", 1)] }));
+  it("requests the top three public repositories across the account, forks included, ordered by stars", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ items: [repo("small", 4), repo("popular", 600), repo("middle", 30, { fork: true }), repo("last", 1)] }));
     vi.stubGlobal("fetch", fetch);
     expect((await searchProjectRepos("Maker")).repos.map((r) => r.name)).toEqual(["popular", "middle", "small"]);
     const [url, options] = fetch.mock.calls[0];
     const params = new URL(url).searchParams;
-    expect(params.get("q")).toBe("user:maker fork:false is:public");
+    expect(params.get("q")).toBe("user:maker fork:true is:public");
     expect(params.get("sort")).toBe("stars");
     expect(params.get("order")).toBe("desc");
     expect(params.get("per_page")).toBe("3");
@@ -32,11 +32,25 @@ describe("project repository discovery", () => {
     const fetch = vi.fn().mockResolvedValue(Response.json({ items: [] }));
     vi.stubGlobal("fetch", fetch);
     await searchProjectRepos("maker", 'token OR user:other is:private');
-    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe('user:maker fork:false is:public "token" "OR" "user" "other" "is" "private" in:name');
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe('user:maker fork:true is:public "token" "OR" "user" "other" "is" "private" in:name');
   });
-  it("omits forks and private repositories even in a malformed provider response", async () => {
+  it("keeps a public fork and omits private repositories even in a malformed provider response", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue(Response.json({ items: [repo("fork", 999, { fork: true }), repo("private", 1000, { private: true }), repo("public", 1)] })));
-    expect((await searchProjectRepos("maker")).repos.map((r) => r.name)).toEqual(["public"]);
+    expect((await searchProjectRepos("maker")).repos.map((r) => r.name)).toEqual(["fork", "public"]);
+  });
+  it("finds a fork by name", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json({ items: [repo("notifications-continued", 3, { fork: true })] }));
+    vi.stubGlobal("fetch", fetch);
+    expect((await searchProjectRepos("maker", "notifications")).repos).toEqual([
+      { name: "notifications-continued", url: "https://github.com/maker/notifications-continued", stars: 3, description: "notifications-continued description" },
+    ]);
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe('user:maker fork:true is:public "notifications" in:name');
+  });
+  it("ranks forks with the rest in the application and dashboard suggestions, six at most", async () => {
+    const fetch = vi.fn().mockResolvedValue(Response.json([repo("own", 0), repo("fork", 3, { fork: true }), ...[1, 2, 3, 4, 5].map((n) => repo(`r${n}`, n * 10))]));
+    vi.stubGlobal("fetch", fetch);
+    expect((await topRepos("maker")).map((r) => r.name)).toEqual(["r5", "r4", "r3", "r2", "r1", "fork"]);
+    expect(new URL(fetch.mock.calls[0][0]).pathname).toBe("/users/maker/repos");
   });
   it.each([
     () => new Response(null, { status: 403 }),
@@ -64,7 +78,7 @@ describe("repository search endpoint", () => {
     expect(response.status).toBe(200);
     expect(response.headers.get("cache-control")).toBe("private, no-store");
     expect((await response.json()).repos[0].name).toBe("token-engine");
-    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe('user:maker fork:false is:public "token" in:name');
+    expect(new URL(fetch.mock.calls[0][0]).searchParams.get("q")).toBe('user:maker fork:true is:public "token" in:name');
   });
   it("rejects signed-out requests before contacting GitHub", async () => {
     mocks.user = null;
