@@ -60,6 +60,7 @@ export function SupportForm({
   const amountCents = supportCents(units ?? 0);
   const amountError = units === null;
   const supportLabel = units === null ? "Support" : `Support with ${formatUsd(amountCents)}`;
+  const fieldId = useId();
   const firstName = shortName(displayName) || displayName;
   const showTabs = methods.length > 1 && !disabledReason;
 
@@ -147,23 +148,30 @@ export function SupportForm({
       </div>
 
       <div className="mt-5 space-y-2.5">
-        <input
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          maxLength={60}
-          placeholder="Your name"
-          aria-label="Your name"
-          className="field"
-        />
         <div>
+          <label htmlFor={`${fieldId}name`} className="label">
+            Your name
+          </label>
+          <input
+            id={`${fieldId}name`}
+            value={name}
+            onChange={(e) => setName(e.target.value)}
+            maxLength={60}
+            className="field"
+          />
+        </div>
+        <div>
+          <label htmlFor={`${fieldId}message`} className="label">
+            Message
+          </label>
           <textarea
+            id={`${fieldId}message`}
             value={message}
             onChange={(e) => setMessage(e.target.value)}
             maxLength={MESSAGE_MAX}
             rows={3}
             placeholder={`Say something nice to ${firstName}`}
-            aria-label="Message"
-            className="field resize-none" 
+            className="field resize-none placeholder:text-muted"
           />
           <span className="mt-1 block text-right text-[11px] tabular-nums text-muted">
             {message.length}/{MESSAGE_MAX}
