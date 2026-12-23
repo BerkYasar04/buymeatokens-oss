@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useId, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Message } from "@/components/form-message";
 import { SolidGlyph, Spinner } from "@/components/glyph";
@@ -8,6 +8,12 @@ import { MAX_PHOTO_ZOOM, clampOffset, clampZoom, photoScale, visibleSquare, zoom
 
 /** The longest side a profile photo is kept at; it shows at 128px, so this stays sharp on any screen. */
 const OUTPUT_SIZE = 512;
+
+/**
+ * The frame's side in the crop math. The place is kept in frame widths, not pixels, so it still means the same part
+ * of the photo after the frame changes size (a rotated phone, a zoomed or resized window).
+ */
+const SIDE = 1;
 
 type Place = { zoom: number; x: number; y: number };
 
@@ -39,7 +45,6 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
   const [image, setImage] = useState<{ bitmap: ImageBitmap; url: string } | null>(null);
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [side, setSide] = useState(288);
   const [place, setPlaceState] = useState<Place>({ zoom: 1, x: 0, y: 0 });
   const current = useRef(place);
   const pointers = useRef(new Map<number, { x: number; y: number }>());
@@ -47,7 +52,7 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
   const setPlace = (next: Place) => {
     if (!image) return;
     const zoom = clampZoom(next.zoom);
-    const offset = clampOffset(image.bitmap.width, image.bitmap.height, side, zoom, next.x, next.y);
+    const offset = clampOffset(image.bitmap.width, image.bitmap.height, SIDE, zoom, next.x, next.y);
     current.current = { zoom, ...offset };
     setPlaceState(current.current);
   };
@@ -61,6 +66,8 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     el.showModal();
+    // The part that scrolls would take the dialog's first focus on a short screen; it belongs on the photo frame.
+    frame.current?.focus();
     return () => {
       el.close();
       document.body.style.overflow = previousOverflow;
@@ -89,16 +96,6 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
     };
   }, [file]);
 
-  // The square's size follows the screen; the photo keeps its place in it.
-  useLayoutEffect(() => {
-    const el = frame.current!;
-    const measure = () => setSide(el.clientWidth || 288);
-    measure();
-    const observer = new ResizeObserver(measure);
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, []);
-
   // The wheel zooms the photo, not the page behind the dialog (React's wheel listener can't stop the scroll).
   useEffect(() => {
     const el = frame.current!;
@@ -116,7 +113,7 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
     try {
       const { bitmap } = image;
       const { zoom, x, y } = current.current;
-      const square = visibleSquare(bitmap.width, bitmap.height, side, zoom, x, y);
+      const square = visibleSquare(bitmap.width, bitmap.height, SIDE, zoom, x, y);
       const canvas = document.createElement("canvas");
       canvas.width = canvas.height = Math.max(1, Math.min(OUTPUT_SIZE, Math.round(square.size)));
       const context = canvas.getContext("2d")!;
@@ -129,7 +126,7 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
     }
   };
 
-  const scale = image ? photoScale(image.bitmap.width, image.bitmap.height, side, place.zoom) : 1;
+  const scale = image ? photoScale(image.bitmap.width, image.bitmap.height, SIDE, place.zoom) : 1;
 
   return createPortal(
     <dialog
@@ -140,16 +137,20 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
         e.preventDefault();
         onCancel();
       }}
-      className="m-auto w-[calc(100%-2rem)] max-w-[400px] overflow-hidden rounded-[24px] border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-ink/45 backdrop:backdrop-blur-[2px]"
+      className="m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-[400px] overflow-hidden wide-short:max-w-[40rem] rounded-[24px] border border-line bg-white p-0 text-ink shadow-xl backdrop:bg-ink/45 backdrop:backdrop-blur-[2px] open:flex open:flex-col"
     >
-      <div className="rise-in p-5 sm:p-6">
-        <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-tight">
+      {/*
+        Short and wide (a phone on its side, a zoomed laptop): the photo sits beside its title and zoom, so all of it
+        fits. Where it still doesn't, this part scrolls, with a shadow to say so; Cancel and Use photo stay pinned.
+      */}
+      <div className="rise-in scroll-shadow min-h-0 flex-1 overflow-y-auto overscroll-contain p-5 pb-0 sm:p-6 sm:pb-0 wide-short:grid wide-short:grid-cols-[auto_minmax(0,1fr)] wide-short:grid-rows-[auto_auto_auto_1fr] wide-short:gap-x-6 wide-short:pb-2 wide-short:sm:pb-2">
+        <h2 id={`${id}-title`} className="font-display text-xl font-semibold tracking-tight wide-short:col-start-2">
           Adjust your photo
         </h2>
-        <p id={`${id}-hint`} className="mt-1 text-sm leading-5 text-muted">
+        <p id={`${id}-hint`} className="mt-1 text-sm leading-5 text-muted wide-short:col-start-2">
           Drag to move it, zoom to fit. This is how it shows on your page.
         </p>
-        <div className="mt-5 flex justify-center">
+        <div className="mt-5 flex justify-center wide-short:col-start-1 wide-short:row-span-4 wide-short:row-start-1 wide-short:mt-0 wide-short:self-start">
           <div
             ref={frame}
             tabIndex={0}
@@ -167,8 +168,12 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
               const others = [...pointers.current].filter(([pointer]) => pointer !== e.pointerId).map(([, p]) => p);
               pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY });
               const now = current.current;
+              // Pointer travel in frame widths, the unit the place is kept in.
+              const width = e.currentTarget.clientWidth;
+              const dx = (e.clientX - last.x) / width;
+              const dy = (e.clientY - last.y) / width;
               if (others.length === 0) {
-                setPlace({ ...now, x: now.x + e.clientX - last.x, y: now.y + e.clientY - last.y });
+                setPlace({ ...now, x: now.x + dx, y: now.y + dy });
                 return;
               }
               // Two fingers: the gap between them zooms, the point between them moves the photo.
@@ -178,12 +183,12 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
               if (before < 1) return;
               const zoom = clampZoom(now.zoom * (after / before));
               const moved = zoomOffset(now.zoom, zoom, now.x, now.y);
-              setPlace({ zoom, x: moved.x + (e.clientX - last.x) / 2, y: moved.y + (e.clientY - last.y) / 2 });
+              setPlace({ zoom, x: moved.x + dx / 2, y: moved.y + dy / 2 });
             }}
             onPointerUp={(e) => pointers.current.delete(e.pointerId)}
             onPointerCancel={(e) => pointers.current.delete(e.pointerId)}
             onKeyDown={(e) => {
-              const step = e.shiftKey ? 40 : 10;
+              const step = (e.shiftKey ? 40 : 10) / e.currentTarget.clientWidth;
               const now = current.current;
               const moves: Record<string, [number, number]> = { ArrowLeft: [step, 0], ArrowRight: [-step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
               if (moves[e.key]) {
@@ -197,7 +202,7 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
                 zoomTo(now.zoom - 0.2);
               }
             }}
-            className="relative aspect-square w-[min(18rem,calc(100vw-5rem))] cursor-grab touch-none select-none overflow-hidden rounded-[20%] bg-paper ring-1 ring-line active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-iris"
+            className="relative aspect-square w-[min(18rem,calc(100vw-5rem),max(10rem,calc(100dvh-19rem)))] wide-short:w-[min(18rem,45vw,max(8rem,calc(100dvh-9rem)))] cursor-grab touch-none select-none overflow-hidden rounded-[20%] bg-paper ring-1 ring-line active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-iris"
           >
             {image ? (
               // eslint-disable-next-line @next/next/no-img-element -- a local photo being placed, not a page image
@@ -205,11 +210,12 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
                 src={image.url}
                 alt=""
                 draggable={false}
-                className="pointer-events-none absolute left-1/2 top-1/2 max-w-none"
+                className="pointer-events-none absolute max-w-none -translate-x-1/2 -translate-y-1/2"
                 style={{
-                  width: image.bitmap.width * scale,
-                  height: image.bitmap.height * scale,
-                  transform: `translate(calc(-50% + ${place.x}px), calc(-50% + ${place.y}px))`,
+                  width: `${image.bitmap.width * scale * 100}%`,
+                  height: `${image.bitmap.height * scale * 100}%`,
+                  left: `${(0.5 + place.x) * 100}%`,
+                  top: `${(0.5 + place.y) * 100}%`,
                 }}
               />
             ) : (
@@ -217,7 +223,7 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
             )}
           </div>
         </div>
-        <div className="mt-5 flex items-center gap-3">
+        <div className="mt-5 flex items-center gap-3 wide-short:col-start-2">
           <button
             type="button"
             onClick={() => zoomTo(place.zoom - 0.25)}
@@ -249,27 +255,27 @@ export function PhotoCropper({ file, onCancel, onUse }: { file: File; onCancel: 
           </button>
         </div>
         {failed && (
-          <Message role="alert" className="mt-4">
+          <Message role="alert" className="mt-4 wide-short:col-start-2">
             We couldn&apos;t read that photo. Try another one.
           </Message>
         )}
-        <div className="mt-6 flex items-center justify-end gap-2">
-          <button
-            type="button"
-            onClick={onCancel}
-            className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-muted transition hover:bg-paper hover:text-ink"
-          >
-            Cancel
-          </button>
-          <button type="button" onClick={use} disabled={!image || busy || failed} className="btn-iris h-11 min-w-[8rem] py-0">
-            {busy ? <Spinner className="size-4" /> : (
-              <>
-                <SolidGlyph name="check" className="size-3.5" />
-                Use photo
-              </>
-            )}
-          </button>
-        </div>
+      </div>
+      <div className="rise-in flex shrink-0 items-center justify-end gap-2 px-5 pb-5 pt-6 sm:px-6 sm:pb-6 wide-short:pb-4 wide-short:pt-2 wide-short:sm:pb-4">
+        <button
+          type="button"
+          onClick={onCancel}
+          className="inline-flex h-11 items-center rounded-full px-5 text-sm font-semibold text-muted transition hover:bg-paper hover:text-ink"
+        >
+          Cancel
+        </button>
+        <button type="button" onClick={use} disabled={!image || busy || failed} className="btn-iris h-11 min-w-[8rem] py-0">
+          {busy ? <Spinner className="size-4" /> : (
+            <>
+              <SolidGlyph name="check" className="size-3.5" />
+              Use photo
+            </>
+          )}
+        </button>
       </div>
     </dialog>,
     document.body,

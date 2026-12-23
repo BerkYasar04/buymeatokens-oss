@@ -1,5 +1,8 @@
 @import "tailwindcss";
 
+/* Too short to stack a dialog, wide enough to put its parts side by side: a phone on its side, a zoomed laptop. */
+@custom-variant wide-short (@media (max-height: 37.5rem) and (min-width: 35rem));
+
 @theme {
   --color-paper: #f5f5f7;
   --color-ink: #1c1c1e;
@@ -595,6 +598,16 @@ html[data-auth="in"] .auth-in { display: contents; }
   .ring-fill {
     animation: none;
   }
+}
+
+/* A scrolling box that shows a shadow on the edge with more behind it; the white covers slide over it at the ends. */
+.scroll-shadow {
+  --shade: color-mix(in srgb, var(--color-ink) 22%, transparent);
+  background:
+    linear-gradient(#fff 30%, transparent) top / 100% 2.5rem no-repeat local,
+    linear-gradient(transparent, #fff 70%) bottom / 100% 2.5rem no-repeat local,
+    radial-gradient(farthest-side at 50% 0, var(--shade), transparent) top / 100% 0.875rem no-repeat scroll,
+    radial-gradient(farthest-side at 50% 100%, var(--shade), transparent) bottom / 100% 0.875rem no-repeat scroll;
 }
 
 /* A block that slides up into place once, e.g. a reply that was just posted. */

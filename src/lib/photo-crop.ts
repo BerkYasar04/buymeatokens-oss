@@ -1,5 +1,6 @@
 // The math behind placing a photo in the square frame of a profile picture. The photo always covers the frame:
 // at zoom 1 its short side fits the frame exactly, and it can't be dragged far enough to show an empty edge.
+// Offsets are in the same unit as `side`; the cropper passes side = 1, so they don't depend on its size on screen.
 
 export const MAX_PHOTO_ZOOM = 4;
 
