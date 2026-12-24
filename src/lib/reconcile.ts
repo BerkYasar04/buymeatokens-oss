@@ -14,7 +14,7 @@ import { getUserById, type User } from "./users";
 
 const WINDOW_MS = 48 * 60 * 60 * 1000;
 /** How far back the daily pass still asks about checkouts that expired unconfirmed, and how often each. */
-const RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
+export const RECOVERY_MS = 30 * 24 * 60 * 60 * 1000;
 const RECHECK_MS = 23 * 60 * 60 * 1000;
 
 /** Asks Stripe (with the creator's key) whether a pending, or expired but unconfirmed, donation was paid. */

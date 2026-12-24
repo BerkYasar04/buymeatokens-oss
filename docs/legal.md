@@ -32,9 +32,12 @@ yours to change.
 
 ## Payment history
 
-Dashboard → Account offers a CSV of the signed-in creator's own live, paid support
+Dashboard → Account offers a CSV of the signed-in creator's own live, confirmed support
 (`/api/creators/<username>/payments.csv`). Anyone else's username returns 404. It contains only what buymeatokens
-recorded: Stripe and PayPal payments confirmed through the page and USDC transfers confirmed on the page.
+recorded: Stripe and PayPal payments confirmed through the page and USDC transfers confirmed on the page. One that was
+refunded or reversed since stays in the file with its status and the amount refunded. The page also lists the latest
+payments and what isn't confirmed yet ([payments.md](payments.md#payment-history)); a name typed into a checkout that was
+never confirmed isn't shown to the creator.
 
 ## Account deletion
 

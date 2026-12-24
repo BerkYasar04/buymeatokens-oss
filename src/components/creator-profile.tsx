@@ -248,6 +248,7 @@ export function SupportItem({
   message,
   at,
   amountCents,
+  refundedCents = 0,
   test = false,
   compact = false,
   thread,
@@ -257,6 +258,8 @@ export function SupportItem({
   message: string;
   at: number;
   amountCents?: number;
+  /** What a partial refund took off amountCents; only the creator sees it. */
+  refundedCents?: number;
   test?: boolean;
   /** Smaller type, for the dashboard. */
   compact?: boolean;
@@ -283,7 +286,10 @@ export function SupportItem({
           ) : null}
         </div>
         <div className="mt-0.5 flex items-center gap-2">
-          <p className="text-xs text-muted">{timeAgo(at)}</p>
+          <p className="text-xs text-muted">
+            {timeAgo(at)}
+            {refundedCents > 0 && ` · ${formatUsd(refundedCents)} refunded`}
+          </p>
           {!message && thread?.liked && !thread.owner && <SupportReaction creatorName={thread.creator.name} />}
         </div>
         {message && (

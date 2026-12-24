@@ -87,7 +87,7 @@ describe("CSV format", () => {
 
   it("starts with a byte order mark and the header, with CRLF line ends", () => {
     const csv = paymentsCsv([]);
-    expect(csv).toBe("﻿date_utc,amount,currency,payment_method,supporter_label,provider_reference\r\n");
+    expect(csv).toBe("﻿date_utc,amount,currency,payment_method,supporter_label,provider_reference,status,refunded_amount\r\n");
   });
 });
 
@@ -99,12 +99,14 @@ describe("download", () => {
     await payment("p2", "maker", { method: "paypal", amount_cents: 500, supporter_name: "", tx_hash: "8AB12345CD", paid_at: NOW - 1000 });
     await payment("p3", "maker", { method: "usdc", amount_cents: 1000, supporter_name: "=cmd|' /C calc'!A0", tx_hash: `0x${"a".repeat(64)}`, paid_at: NOW });
     await payment("test", "maker", { stripe_mode: "test", stripe_session_id: "cs_test_x" });
-    await payment("pending", "maker", { status: "pending" });
-    await payment("refunded", "maker", { method: "paypal", status: "failed", tx_hash: "REFUNDED1" });
+    await payment("p4", "maker", { method: "paypal", amount_cents: 800, refunded_cents: 200, tx_hash: "PARTLY1", paid_at: NOW + 1000 });
+    await payment("p5", "maker", { method: "paypal", status: "failed", tx_hash: "REVERSED1", paid_at: NOW + 2000 });
+    await payment("pending", "maker", { status: "pending", paid_at: null, stripe_session_id: "cs_live_pending" });
+    await payment("never-opened", "maker", { status: "failed", paid_at: null, stripe_session_id: "cs_live_failed" });
     await payment("theirs", "other", { supporter_name: "Not yours", stripe_session_id: "cs_live_theirs" });
   });
 
-  it("gives a creator their own live, paid support as a spreadsheet-ready CSV", async () => {
+  it("gives a creator their own live, confirmed support as a spreadsheet-ready CSV, refunds included", async () => {
     mocks.userId = "maker";
     const res = await request("maker");
     expect(res.status).toBe(200);
@@ -116,18 +118,21 @@ describe("download", () => {
     expect([...bytes.slice(0, 3)]).toEqual([0xef, 0xbb, 0xbf]); // UTF-8 BOM
     const body = await res.text();
     expect(body.replace(/^﻿/, "").split("\r\n")).toEqual([
-      "date_utc,amount,currency,payment_method,supporter_label,provider_reference",
-      "2026-11-25T11:59:58Z,15.00,USD,stripe,Ada,cs_live_abc",
-      "2026-11-25T11:59:59Z,5.00,USD,paypal,anonymous,8AB12345CD",
-      `2026-11-25T12:00:00Z,10.00,USDC,usdc_base,'=cmd|' /C calc'!A0,0x${"a".repeat(64)}`,
+      "date_utc,amount,currency,payment_method,supporter_label,provider_reference,status,refunded_amount",
+      "2026-11-25T11:59:58Z,15.00,USD,stripe,Ada,cs_live_abc,settled,0.00",
+      "2026-11-25T11:59:59Z,5.00,USD,paypal,anonymous,8AB12345CD,settled,0.00",
+      `2026-11-25T12:00:00Z,10.00,USDC,usdc_base,'=cmd|' /C calc'!A0,0x${"a".repeat(64)},settled,0.00`,
+      // The amount is what the supporter sent, as the note next to the button says; what went back has its own column.
+      "2026-11-25T12:00:01Z,10.00,USD,paypal,anonymous,PARTLY1,partially_refunded,2.00",
+      "2026-11-25T12:00:02Z,5.00,USD,paypal,anonymous,REVERSED1,reversed,5.00",
       "",
     ]);
   });
 
-  it("never contains keys, emails, messages or another creator's support", async () => {
+  it("never contains keys, emails, messages, unconfirmed checkouts or another creator's support", async () => {
     mocks.userId = "maker";
     const body = await (await request("maker")).text();
-    for (const leak of [STRIPE_KEY_ENC, "@example.com", "secret message", "Not yours", "cs_live_theirs", "cs_test_x", "REFUNDED1"]) {
+    for (const leak of [STRIPE_KEY_ENC, "@example.com", "secret message", "Not yours", "cs_live_theirs", "cs_test_x", "cs_live_pending", "cs_live_failed"]) {
       expect(body).not.toContain(leak);
     }
   });

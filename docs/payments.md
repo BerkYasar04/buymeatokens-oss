@@ -61,9 +61,6 @@ payments under $1 aren't counted, and the token count is the amount at 1M AI tok
 page, `src/lib/pricing.ts`), rounded, with a minimum of 1M. A PayPal payment of exactly what its checkout asked for
 keeps the amount the supporter picked.
 
-Creators can download their own confirmed support as a CSV from *Dashboard → Account*
-(`/api/creators/<username>/payments.csv`). Anyone else asking for that file gets a 404.
-
 ### Known limitations
 
 This is an MVP. These limitations are known and documented, and are tracked on the roadmap:
@@ -89,3 +86,26 @@ policy, and better wallet UX. The library support for upfront records does not c
 
 References: [Circle USDC contract addresses](https://developers.circle.com/stablecoins/usdc-contract-addresses),
 [Base transaction finality](https://docs.base.org/base-chain/network-information/transaction-finality).
+
+## Payment history
+
+*Dashboard → Account* lists the creator's latest live payments with where each one stands, going by the last thing its
+provider told us (`src/lib/payment-history.ts`). No state is stored; it follows from the `donations` row:
+
+| State | Meaning | In the data |
+|---|---|---|
+| Settled | Confirmed, and all of it counts | `paid` |
+| Partially refunded | Confirmed, then PayPal reported that part of it went back. The rest counts | `paid` with `refunded_cents` |
+| Reversed | Confirmed, then refunded or reversed in full. It no longer counts | `failed` with a `paid_at` |
+| Pending | Not confirmed yet: an open checkout, or a USDC transfer still being checked | `pending`; `usdc_payments` that are `sent` or `verifying` |
+| Unresolved | We stopped waiting without a final answer, so it may have been paid | `expired` without `stripe_closed_at`, for the 30 days we keep asking Stripe; expired `usdc_payments` |
+
+- The last two aren't payments. Anyone can open a checkout and leave, so they are listed apart, at most five, with the
+  unresolved ones first and without the name that was typed.
+- A checkout Stripe says nobody paid isn't listed. PayPal never says so: an unconfirmed PayPal checkout leaves the list
+  after 48 hours, and still counts if PayPal confirms it later.
+- `failed` without a `paid_at` is a checkout that couldn't be opened. It isn't listed.
+
+The same page has all confirmed payments as a CSV (`/api/creators/<username>/payments.csv`). Anyone else asking for that
+file gets a 404. `amount` is what the supporter sent and `refunded_amount` what went back, so the difference adds up to
+the dashboard's total; `status` is `settled`, `partially_refunded` or `reversed`.

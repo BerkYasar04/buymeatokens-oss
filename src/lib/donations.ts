@@ -11,7 +11,10 @@ export type Donation = {
   stripeSessionId: string | null;
   stripeMode: StripeMode;
   units: number;
+  /** What still counts, after any partial refund. */
   amountCents: number;
+  /** What a partial refund took off amountCents. */
+  refundedCents: number;
   currency: string;
   supporterName: string;
   message: string;
@@ -37,6 +40,7 @@ function mapDonation(r: Row): Donation {
     stripeMode: str(r.stripe_mode) === "test" ? "test" : "live",
     units: num(r.units) ?? 0,
     amountCents: num(r.amount_cents) ?? 0,
+    refundedCents: num(r.refunded_cents) ?? 0,
     currency: str(r.currency) ?? "usd",
     supporterName: str(r.supporter_name) ?? "",
     message: str(r.message) ?? "",

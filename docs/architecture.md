@@ -94,7 +94,8 @@ Key modules in `src/lib`:
 | `seo.ts`, `blog.ts` | Structured data, sitemap inputs and blog loading |
 | `legal/`, `consent.ts` | Legal values and copy, Terms acceptance and its version ([legal.md](legal.md)) |
 | `webhooks.ts`, `webhook-events.ts`, `webhook-url.ts`, `webhook-sign.ts`, `webhook-send.ts`, `webhook-delivery.ts` | Signed webhooks to creators' endpoints: enqueued by the confirming statement, SSRF-checked, sent by the minute worker ([webhooks.md](webhooks.md)) |
-| `account-deletion.ts`, `payment-export.ts` | Self-service account deletion and the payment history CSV |
+| `account-deletion.ts` | Self-service account deletion |
+| `payment-history.ts`, `payment-export.ts` | Where each payment stands, for the Account page and the payment history CSV |
 | `stream-alerts.ts` | Stream alert token (stored as a hash), the feed query and its cursor, the widget's URL options ([stream-alerts.md](stream-alerts.md)) |
 | `ai-draft.ts` | Prompts, provider chain and daily caps for "Write with AI" |
 | `page-visits.ts`, `visit-source.ts`, `visit-client.ts` | Page analytics without cookies: counting visits and support starts with a daily salted mark, where visits come from, and the Analytics tab's numbers. The browser sends only `{ kind: "view" \| "start", ref: <?ref= tag>, referrer: <referring host> }`, never a page path or query; the same `ref` and `referrer` ride along on support actions. The server checks the types, ignores other fields, and keeps just the source category and domain |

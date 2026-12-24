@@ -13,6 +13,11 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Payment history shows where each payment stands.** The Account page lists the latest payments as settled, partially
+  refunded or reversed, with the amount refunded. What no provider has confirmed is listed apart as pending or unresolved,
+  without the name typed into it. The CSV gets `status` and `refunded_amount` columns at the end, keeps reversed payments,
+  and `amount` is again what the supporter sent, as its note says. *Recent support* says how much of a payment was
+  refunded ([#253](https://github.com/Renanuya/buymeatokens-oss/issues/253)).
 - **Discord roles on buymeatokens.com:** the community server's role button is answered by the site itself
   (`/api/discord/interactions`), so it works at any hour. One GitHub sign-in through the site's GitHub app checks
   both roles and grants every one that applies (Creator for a page, Contributor for a merged pull request). The
