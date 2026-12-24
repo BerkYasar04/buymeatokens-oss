@@ -6,13 +6,14 @@ import { LegalFooter } from "@/components/legal-footer";
 import { Avatar } from "@/components/avatar";
 import { ArrowUpRight } from "@/components/icons";
 import { isAdmin } from "@/lib/access";
-import { creatorsWithoutConsent, registrationOverview, type Registration } from "@/lib/creator-activity";
+import { creatorsWithoutConsent, registrationFilters, registrationOverview, type Registration } from "@/lib/creator-activity";
 import { first, formatDate, timeAgo } from "@/lib/format";
 import { getCurrentUser } from "@/lib/session";
 import { emailConfigured } from "@/lib/email";
 import { opsAlertRecipient, recentOpsEvents, type OpsEvent } from "@/lib/ops";
 import { TERMS_VERSION } from "@/lib/legal/config";
 import { CreatorReadmeStatus } from "@/components/creator-readme-status";
+import { RegistrationSearch, registrationsHref } from "./registration-search";
 
 export const metadata: Metadata = { title: "Admin · Registrations", robots: { index: false } };
 export const dynamic = "force-dynamic";
@@ -105,9 +106,11 @@ export default async function AdminPage({ searchParams }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
   if (!isAdmin(await getCurrentUser())) notFound();
-  const requestedPage = Number(first((await searchParams).page) ?? 1);
-  const [{ stats, registrations, page, pages }, withoutConsent, alerts] = await Promise.all([
-    registrationOverview(requestedPage),
+  const params = await searchParams;
+  const filters = registrationFilters(params);
+  const narrowed = Boolean(filters.q || filters.missing);
+  const [{ stats, missing, registrations, total, page, pages }, withoutConsent, alerts] = await Promise.all([
+    registrationOverview(Number(first(params.page) ?? 1), filters),
     creatorsWithoutConsent(TERMS_VERSION),
     recentOpsEvents(Date.now() - 7 * 86_400_000).catch(() => null),
   ]);
@@ -146,26 +149,33 @@ export default async function AdminPage({ searchParams }: {
           their pages stay online.
         </p>
         <Alerts events={alerts} />
-        <section aria-labelledby="registrations-heading">
+        <section id="registrations" aria-labelledby="registrations-heading" className="scroll-mt-8">
           {!emailConfigured() && (
             <p className="mb-6 rounded-xl border border-line bg-lilac-soft p-4 text-sm leading-relaxed">Email delivery is waiting for provider setup. You can preview each creator&apos;s welcome email below.</p>
           )}
           <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
             <h2 id="registrations-heading" className="font-display text-2xl font-semibold tracking-tight">Registrations</h2>
-            <p className="text-xs text-muted">Newest first · GitHub accounts only</p>
+            <p className="text-sm text-muted">
+              {narrowed && `${total.toLocaleString("en-US")} of ${stats.registrations.toLocaleString("en-US")} · `}GitHub accounts only
+            </p>
           </div>
           <p className="mb-5 text-sm leading-relaxed text-muted">README checks run automatically one hour after setup: first the selected project, then public repositories updated in the preceding two hours. Only the creator&apos;s own link or badge counts. Copies are tracked separately.</p>
+          <RegistrationSearch filters={filters} missing={missing} />
           <div className="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1.3fr)_minmax(0,.8fr)_minmax(0,1fr)] gap-6 border-t border-line py-3 text-sm font-semibold text-muted lg:grid" aria-hidden="true">
             <span>Creator</span><span>Email</span><span>Joined</span><span>README adoption</span>
           </div>
           {registrations.length > 0 ? (
             <ul className="border-b border-line">{registrations.map((user) => <RegistrationRow key={user.id} user={user} />)}</ul>
-          ) : <p className="border-y border-line py-8 text-sm text-muted">No GitHub registrations yet.</p>}
+          ) : (
+            <p className="border-y border-line py-8 text-sm text-muted">
+              {narrowed ? "No creators match. Try another word, or clear the search." : "No GitHub registrations yet."}
+            </p>
+          )}
           {pages > 1 && (
             <nav aria-label="Registration pages" className="mt-6 flex items-center justify-between gap-4 text-sm">
-              {page > 1 ? <Link href={`/admin?page=${page - 1}`} className="btn-line px-4 py-2">Previous</Link> : <span />}
+              {page > 1 ? <Link href={registrationsHref(filters, page - 1)} className="btn-line px-4 py-2">Previous</Link> : <span />}
               <span className="text-muted">{page} / {pages}</span>
-              {page < pages ? <Link href={`/admin?page=${page + 1}`} className="btn-line px-4 py-2">Next</Link> : <span />}
+              {page < pages ? <Link href={registrationsHref(filters, page + 1)} className="btn-line px-4 py-2">Next</Link> : <span />}
             </nav>
           )}
         </section>

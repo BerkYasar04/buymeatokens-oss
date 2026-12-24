@@ -13,6 +13,10 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Find a creator in the admin area.** Registrations can be searched by name, GitHub login or page address (a pasted
+  link works too), narrowed to creators who are missing a page, a project, a payment method or a README badge, with a
+  count next to each, and sorted by date or badge copies. Paging keeps the search and stays at the list. Emails aren't
+  searched, so none ends up in an address or a request log ([#163](https://github.com/Renanuya/buymeatokens-oss/issues/163)).
 - **Discord roles on buymeatokens.com:** the community server's role button is answered by the site itself
   (`/api/discord/interactions`), so it works at any hour. One GitHub sign-in through the site's GitHub app checks
   both roles and grants every one that applies (Creator for a page, Contributor for a merged pull request). The

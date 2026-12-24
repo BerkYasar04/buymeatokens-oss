@@ -24,7 +24,7 @@ vi.mock("../src/lib/session", () => ({
 }));
 
 import { SCHEMA, query } from "../src/lib/db";
-import { recordBadgeCopy, registrationOverview } from "../src/lib/creator-activity";
+import { recordBadgeCopy, registrationFilters, registrationOverview } from "../src/lib/creator-activity";
 import { trackBadgeCopy } from "../src/app/dashboard/badge-actions";
 import AdminPage from "../src/app/admin/page";
 import { creatorEmail, enrollCreatorEmails, sendCreatorWelcome, sendCreatorReminder, sendCreatorEmailTest,
@@ -119,6 +119,95 @@ describe("badge adoption and registrations", () => {
     await mocks.db.exec("TRUNCATE users CASCADE");
     const empty = renderToStaticMarkup(await AdminPage({ searchParams: Promise.resolve({}) }));
     expect(empty).toContain("No GitHub registrations yet.");
+  });
+});
+
+describe("finding a registration", () => {
+  type Params = Record<string, string | string[]>;
+  const find = async (params: Params) => {
+    const { registrations, total } = await registrationOverview(1, registrationFilters(params));
+    return { ids: registrations.map((u) => u.id), total };
+  };
+  const page = async (params: Params) => renderToStaticMarkup(await AdminPage({ searchParams: Promise.resolve(params) }));
+
+  beforeEach(async () => {
+    // Oldest to newest; each is one step further than the one before it.
+    await account("ada", null, "github:1", NOW);
+    await account("grace", "grace-page", "github:2", NOW + 1);
+    await account("linus", "linus", "github:3", NOW + 2);
+    await account("maker_x", "maker-x", "github:4", NOW + 3);
+    await account("demo", "demo", "dev:demo", NOW + 4);
+    await query("UPDATE users SET display_name = 'Grace Hopper 100%' WHERE id = 'grace'");
+    await query("UPDATE users SET project_url = 'https://github.com/o/r' WHERE id IN ('linus', 'maker_x')");
+    await query("UPDATE users SET paypal_email = 'pay@example.com' WHERE id = 'maker_x'");
+    for (const [id, status] of [["linus", "check_failed"], ["maker_x", "not_integrated"]]) {
+      await query("INSERT INTO creator_readme_checks (user_id, due_at, status) VALUES (?, 1, ?)", [id, status]);
+    }
+  });
+
+  it("matches a name, a GitHub login or a page address, however it was pasted", async () => {
+    for (const q of ["hopper", "GRACE", "grace-page", "@grace", "/grace-page", "github.com/grace", "https://buymeatokens.com/grace-page?x=1#y"]) {
+      expect(await find({ q }), q).toEqual({ ids: ["grace"], total: 1 });
+    }
+    expect((await find({ q: "  " })).total).toBe(4);
+    expect((await find({ q: "demo" })).total).toBe(0);
+  });
+
+  it("takes % and _ literally", async () => {
+    expect((await find({ q: "100%" })).ids).toEqual(["grace"]);
+    expect((await find({ q: "r_x" })).ids).toEqual(["maker_x"]);
+    expect((await find({ q: "a_a" })).ids).toEqual([]);
+    expect((await find({ q: "\\" })).ids).toEqual([]);
+  });
+
+  it("doesn't search emails, which would end up in the page's address", async () => {
+    expect((await find({ q: "ada@example.com" })).total).toBe(0);
+    expect((await find({ q: "example.com" })).total).toBe(0);
+    expect(new RegExp(`^(?:${/ pattern="([^"]*)"/.exec(await page({}))![1]})$`).test("ada@example.com")).toBe(false);
+  });
+
+  it("shows who is missing each step, as many as it says", async () => {
+    const expected = { page: ["ada"], project: ["grace"], payment: ["linus", "grace"], readme: ["maker_x"] };
+    const { missing } = await registrationOverview();
+    for (const [step, ids] of Object.entries(expected)) {
+      expect(await find({ missing: step }), step).toEqual({ ids, total: ids.length });
+      expect(missing[step as keyof typeof expected], step).toBe(ids.length);
+    }
+    // The search and the step narrow the list together.
+    expect((await find({ missing: "payment", q: "linus" })).ids).toEqual(["linus"]);
+    expect((await find({ missing: "page", q: "linus" })).ids).toEqual([]);
+  });
+
+  it("sorts, and ignores values it doesn't know", async () => {
+    await recordBadgeCopy("grace", "button");
+    expect((await find({})).ids).toEqual(["maker_x", "linus", "grace", "ada"]);
+    expect((await find({ sort: "oldest" })).ids).toEqual(["ada", "grace", "linus", "maker_x"]);
+    expect((await find({ sort: "copies" })).ids).toEqual(["grace", "maker_x", "linus", "ada"]);
+    expect(registrationFilters({ sort: "constructor", missing: "toString", q: ["a", "b"] })).toEqual({ q: "a", missing: "", sort: "newest" });
+  });
+
+  it("pages through the matches only, and keeps the search and the place on the page", async () => {
+    for (let i = 0; i < 27; i++) await account(`bulk-${i}`, null, `github:b${i}`, NOW + 10 + i);
+    const filters = registrationFilters({ q: "bulk", missing: "page" });
+    const last = await registrationOverview(999, filters);
+    expect(last).toMatchObject({ total: 27, page: 2, pages: 2 });
+    expect(last.registrations.map((u) => u.id)).toEqual(["bulk-1", "bulk-0"]);
+
+    const html = await page({ q: "bulk", missing: "page", sort: "oldest", page: "2" });
+    expect(html).toContain('href="/admin?q=bulk&amp;missing=page&amp;sort=oldest#registrations"');
+    expect(html).toContain("27 of 31 · ");
+    expect(html).toContain('value="bulk"');
+    expect(html).toMatch(/<option value="page" selected="">No page yet \(28\)<\/option>/);
+    expect(html).toContain('href="/admin#registrations"');
+  });
+
+  it("says so when nobody matches, and escapes what was typed", async () => {
+    const html = await page({ q: '"><b>x' });
+    expect(html).toContain("No creators match.");
+    expect(html).not.toContain("<b>x");
+    const all = await page({});
+    expect(all).not.toContain("No creators match.");
+    expect(all).not.toContain(">Clear<");
   });
 });
 
