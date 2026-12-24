@@ -1,10 +1,18 @@
 name: Dependency review
 
+# Required on main (.github/rulesets/main.json), so it has to report on every pull request: never add a `paths:` filter.
+# GitHub leaves a filtered-out required check pending, and the pull request can't be merged.
+# What a failure means, and how to make an exception: docs/maintainers/dependencies.md.
 on:
   pull_request:
+  merge_group:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 jobs:
   review:
@@ -20,3 +28,5 @@ jobs:
       - uses: actions/dependency-review-action@bbc44d14a204704ccc493733616cd1e93a0321ec # v5.0.1
         with:
           fail-on-severity: high
+          # The default is runtime only. Development packages (Tailwind, TypeScript) run in the production build too.
+          fail-on-scopes: runtime, development

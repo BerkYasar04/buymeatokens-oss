@@ -16,7 +16,7 @@ If it doesn't fit, close it kindly, explain why and thank the author. "Not now" 
 ## 2. Is it correct?
 
 - [ ] It does what the issue asks, including the edge cases: empty states, long names, missing optional data.
-- [ ] CI is green: typecheck, tests, build and the secret scan.
+- [ ] CI is green: typecheck, tests, build, the secret scan and the dependency review.
 - [ ] New behavior has tests that would fail without the change.
 - [ ] Errors are handled where they happen and shown to the user in plain words. Nothing fails silently.
 
@@ -37,6 +37,7 @@ Go through this part in detail for anything in the [sensitive areas](../../CONTR
 - [ ] **Database:** schema changes follow [docs/database.md](../database.md): additive, idempotent, RLS on new tables,
       a new ledger id for backfills.
 - [ ] **Dependencies:** any new package is justified, maintained, AGPL-compatible and doesn't run surprise install scripts.
+      Updates and exceptions follow [dependencies.md](dependencies.md).
 
 ## 4. Is it maintainable?
 

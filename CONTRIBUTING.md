@@ -126,7 +126,7 @@ will be closed. [AGENTS.md](AGENTS.md) holds the project rules in a form agents 
 
 Here's what to expect after you open a pull request:
 
-1. **CI runs**: typecheck, tests, build and a secret scan. A red check blocks the merge.
+1. **CI runs**: typecheck, tests, build, a secret scan and a dependency review. A red check blocks the merge.
 2. **A maintainer reviews it.** We aim for a first response within a week. The checklist we use is public:
    [docs/maintainers/review-checklist.md](docs/maintainers/review-checklist.md).
 3. **We may ask for changes.** Push new commits to the same branch; please don't force-push once review has
