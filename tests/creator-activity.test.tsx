@@ -27,6 +27,7 @@ import { SCHEMA, query } from "../src/lib/db";
 import { recordBadgeCopy, registrationFilters, registrationOverview } from "../src/lib/creator-activity";
 import { trackBadgeCopy } from "../src/app/dashboard/badge-actions";
 import AdminPage from "../src/app/admin/page";
+import { RegistrationSearch } from "../src/app/admin/registration-search";
 import { creatorEmail, enrollCreatorEmails, sendCreatorWelcome, sendCreatorReminder, sendCreatorEmailTest,
   processCreatorEmails, getCreatorEmailRecipient, backfillCandidates, backfillCreatorReminder,
   WELCOME_TEMPLATE, REMINDER_TEMPLATE, REMINDER_DELAY } from "../src/lib/creator-emails";
@@ -199,6 +200,15 @@ describe("finding a registration", () => {
     expect(html).toContain('value="bulk"');
     expect(html).toMatch(/<option value="page" selected="">No page yet \(28\)<\/option>/);
     expect(html).toContain('href="/admin#registrations"');
+  });
+
+  it("starts the form again when the filters change, so Clear also resets the menus", async () => {
+    const { missing } = await registrationOverview();
+    const keyFor = (params: Params) => RegistrationSearch({ filters: registrationFilters(params), missing }).key;
+    const cleared = keyFor({});
+    const narrowed: Params[] = [{ q: "ada" }, { missing: "page" }, { sort: "oldest" }];
+    for (const params of narrowed) expect(keyFor(params)).not.toBe(cleared);
+    expect(keyFor({ missing: "page", page: "2" })).toBe(keyFor({ missing: "page" }));
   });
 
   it("says so when nobody matches, and escapes what was typed", async () => {

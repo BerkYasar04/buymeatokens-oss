@@ -29,7 +29,8 @@ export function registrationsHref(filters: RegistrationFilters, page = 1): strin
 /** Search, filter and sort for the registrations. A plain GET form, like the project directory's. */
 export function RegistrationSearch({ filters, missing }: { filters: RegistrationFilters; missing: Record<MissingStep, number> }) {
   return (
-    <form action="/admin#registrations" role="search" className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+    // Clear is a link within the page, which keeps the form as it is. A new key starts it again with the new values.
+    <form key={registrationsHref(filters)} action="/admin#registrations" role="search" className="mb-5 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
       <input
         type="search"
         name="q"
