@@ -76,7 +76,8 @@ export async function paymentHistory(creatorId: string, now = Date.now()): Promi
       [creatorId, CONFIRMED_SHOWN + 1],
     ),
     // PayPal never says that a checkout was abandoned, so an unconfirmed one just leaves the list when it expires.
-    // Stripe does (stripe_closed_at), and the daily job keeps asking until RECOVERY_MS is over.
+    // Stripe does (stripe_closed_at), and the daily job keeps asking until RECOVERY_MS is over. A hash that Base had
+    // still never seen after three days (reason 'pending', usdc-payments.ts) was no transfer, so it leaves the list too.
     query(
       `SELECT id, method, state, cents, at, COUNT(*) OVER () AS total FROM (
          SELECT id, method, amount_cents AS cents, created_at AS at,
@@ -87,7 +88,8 @@ export async function paymentHistory(creatorId: string, now = Date.now()): Promi
          UNION ALL
          SELECT id, 'usdc', amount_cents, created_at, CASE WHEN status = 'expired' THEN 'unresolved' ELSE 'pending' END
          FROM usdc_payments
-         WHERE creator_id = ? AND tx_hash IS NOT NULL AND status IN ('sent', 'verifying', 'expired')
+         WHERE creator_id = ? AND tx_hash IS NOT NULL
+           AND (status IN ('sent', 'verifying') OR (status = 'expired' AND reason IS DISTINCT FROM 'pending'))
        ) AS unconfirmed
        ORDER BY (state = 'unresolved') DESC, at DESC, id DESC LIMIT ?`,
       [creatorId, now - RECOVERY_MS, creatorId, UNCONFIRMED_SHOWN],

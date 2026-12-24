@@ -98,7 +98,7 @@ provider told us (`src/lib/payment-history.ts`). No state is stored; it follows 
 | Partially refunded | Confirmed, then PayPal reported that part of it went back. The rest counts | `paid` with `refunded_cents` |
 | Reversed | Confirmed, then refunded or reversed in full. It no longer counts | `failed` with a `paid_at` |
 | Pending | Not confirmed yet: an open checkout, or a USDC transfer still being checked | `pending`; `usdc_payments` that are `sent` or `verifying` |
-| Unresolved | We stopped waiting without a final answer, so it may have been paid | `expired` without `stripe_closed_at`, for the 30 days we keep asking Stripe; expired `usdc_payments` |
+| Unresolved | We stopped waiting without a final answer, so it may have been paid | `expired` without `stripe_closed_at`, for the 30 days we keep asking Stripe; expired `usdc_payments`, unless Base never saw the hash |
 
 - The last two aren't payments. Anyone can open a checkout and leave, so they are listed apart, at most five, with the
   unresolved ones first and without the name that was typed.

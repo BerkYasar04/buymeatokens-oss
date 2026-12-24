@@ -52,11 +52,11 @@ async function stripeCheckout(fields: Checkout = {}) {
 const expire = () => expireStale(now - 48 * HOUR);
 
 let transfers = 0;
-async function usdcRecord(status: string, hash: string | null = `0x${++transfers}`) {
+async function usdcRecord(status: string, { hash = `0x${++transfers}`, reason = null }: { hash?: string | null; reason?: string | null } = {}) {
   await query(
-    `INSERT INTO usdc_payments (id, creator_id, address, tx_hash, status, supporter_name, created_at, expires_at)
-     VALUES (?, 'maker', '0xwallet', ?, ?, 'Kai', ?, ?)`,
-    [`usdc-${status}-${hash}`, hash, status, now, now + 3 * DAY],
+    `INSERT INTO usdc_payments (id, creator_id, address, tx_hash, status, reason, supporter_name, created_at, expires_at)
+     VALUES (?, 'maker', '0xwallet', ?, ?, ?, 'Kai', ?, ?)`,
+    [`usdc-${status}-${hash}`, hash, status, reason, now, now + 3 * DAY],
   );
 }
 
@@ -150,10 +150,14 @@ describe("a Stripe payment", () => {
 
 describe("a USDC transfer", () => {
   it("is listed from its hash until the network answers", async () => {
-    for (const status of ["sent", "verifying", "expired"]) await usdcRecord(status);
+    await usdcRecord("sent", { reason: "pending" });
+    await usdcRecord("verifying");
+    await usdcRecord("expired", { reason: "rpc_error" });
     // Settled ones are counted by their donations row; refused ones, and records without a transfer, are nothing.
     for (const status of ["confirmed", "failed"]) await usdcRecord(status);
-    for (const status of ["pending", "expired"]) await usdcRecord(status, null);
+    for (const status of ["pending", "expired"]) await usdcRecord(status, { hash: null });
+    // Anyone can submit a made-up hash. One the network never saw in three days may not claim to have been paid.
+    await usdcRecord("expired", { reason: "pending" });
     const { confirmed, unconfirmed, unconfirmedTotal } = await history();
     expect(confirmed).toEqual([]);
     expect(unconfirmed.map((payment) => payment.state)).toEqual(["unresolved", "pending", "pending"]);
