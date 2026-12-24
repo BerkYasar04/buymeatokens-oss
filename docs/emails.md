@@ -57,7 +57,7 @@ store it encrypted (`users.discord_webhook_enc`). That check is a request to Dis
 an address that makes too many bad ones, so a creator gets five checks per ten minutes. It is never sent back to the browser; the page shows only the last four
 characters of its token. The URL is a credential: anyone who has it can post to that channel, so it is redacted from logs.
 
-**What is posted.** One card per batch (Discord Components V2: one container with the site's iris as its accent),
+**What is posted.** One card per batch (one Discord Components V2 container, without an accent color),
 listing up to five supporters and counting the rest. The title, the numbered supporters, a divider, a small line of
 details and a link button to the creator's public page:
 

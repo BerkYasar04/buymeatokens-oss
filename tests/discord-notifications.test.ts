@@ -74,7 +74,7 @@ async function rows() {
 const sentBody = (call = 0) => JSON.parse(String(fetchMock.mock.calls[call][1].body)) as { content: string; allowed_mentions: { parse: string[] }; flags: number };
 
 type Part = { type: number; content?: string; divider?: boolean; components?: { type: number; style: number; label: string; url: string }[] };
-type Card = { components: { type: number; accent_color: number; components: Part[] }[]; allowed_mentions: { parse: string[] }; flags: number; content?: string };
+type Card = { components: { type: number; components: Part[] }[]; allowed_mentions: { parse: string[] }; flags: number; content?: string };
 const CARD_URL = `${URL_OK}?with_components=true`;
 /** The children of the card's one container. */
 const parts = (card: Card) => card.components[0].components;
@@ -186,7 +186,8 @@ describe("Discord card", () => {
   it("is one container: title, divider, supporters, divider, details, then the page button", () => {
     const card = discordCard([item, { ...item, supporterName: "Ada", units: 2, message: "" }], "https://buymeatokens.com/ada") as unknown as Card;
     expect(card.components).toHaveLength(1);
-    expect(card.components[0]).toMatchObject({ type: 17, accent_color: 0x5b6cf2 });
+    expect(card.components[0].type).toBe(17);
+    expect(card.components[0]).not.toHaveProperty("accent_color");
     expect(parts(card).map((p) => p.type)).toEqual([10, 14, 10, 10, 14, 10, 1]);
     expect(parts(card)[0].content).toBe("## New support on buymeatokens");
     expect(parts(card)[2].content).toBe(`1\\. **Grace** bought 3M AI tokens\n> Love it\n-# <t:${T / 1000}:f>`);

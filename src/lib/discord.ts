@@ -132,8 +132,6 @@ export const IS_COMPONENTS_V2 = 1 << 15;
 const CARD_TEXT_MAX = 4000;
 const CARD_COMPONENTS_MAX = 40;
 const BUTTON_URL_MAX = 512;
-/** The site's iris, as the container's accent. */
-const ACCENT = 0x5b6cf2;
 
 type TextDisplay = { type: 10; content: string };
 type Separator = { type: 14; divider: boolean; spacing: 1 | 2 };
@@ -218,7 +216,8 @@ export function discordCard(items: DiscordItem[], pageUrl: string, kind: Discord
   const count = 1 + components.reduce((sum, c) => sum + 1 + (c.type === 1 ? c.components.length : 0), 0);
   if (count > CARD_COMPONENTS_MAX) throw new Error("Discord card has too many components");
   return {
-    components: [{ type: 17, accent_color: ACCENT, components }],
+    // Without an accent_color the card has no colored stripe down its side.
+    components: [{ type: 17, components }],
     // Nothing the supporter typed may ping anyone, whatever got past the escaping.
     allowed_mentions: { parse: [] as string[] },
     // Components only, and 4 = suppress embeds, so no link preview is fetched for anything in the text.
