@@ -1,14 +1,14 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { BLOG_DIR, CATEGORIES, getAllPosts, parseFrontmatter, parsePost, relatedPosts, slugify, stripInlineMarkdown } from "@/lib/blog";
+import { BLOG_DIR, CATEGORIES, getBundledPublishedPosts, parseFrontmatter, parsePost, relatedPosts, slugify, stripInlineMarkdown } from "@/lib/blog";
 import { creatorJsonLd, faqJsonLd, jsonLdScript } from "@/lib/seo";
 
 const files = readdirSync(BLOG_DIR).filter((file) => file.endsWith(".md"));
 const posts = files.map((file) => parsePost(file.slice(0, -3), readFileSync(join(BLOG_DIR, file), "utf8")));
 const slugs = new Set(posts.map((post) => post.slug));
 // Links must point at posts that are live today, not drafts or future-dated ones.
-const publishedSlugs = new Set(getAllPosts().map((post) => post.slug));
+const publishedSlugs = new Set(getBundledPublishedPosts().map((post) => post.slug));
 
 describe("blog parsing", () => {
   it("reads frontmatter with quotes, colons and CRLF line endings", () => {
@@ -33,7 +33,7 @@ describe("blog parsing", () => {
   it("hides drafts and future posts", () => {
     const draft = parsePost("x", "---\ntitle: a\ndescription: b\ndate: 2026-11-24\ncategory: prompting\ndraft: true\n---\nx");
     expect(draft.draft).toBe(true);
-    const live = getAllPosts();
+    const live = getBundledPublishedPosts();
     const today = new Date().toISOString().slice(0, 10);
     expect(live.every((post) => !post.draft && post.date <= today)).toBe(true);
   });
@@ -87,10 +87,10 @@ describe("published posts", () => {
   });
 
   it("suggests related posts other than the current one", () => {
-    const [first] = getAllPosts();
-    const related = relatedPosts(first);
+    const live = getBundledPublishedPosts();
+    const related = relatedPosts(live[0], live);
     expect(related).toHaveLength(3);
-    expect(related.map((p) => p.slug)).not.toContain(first.slug);
+    expect(related.map((p) => p.slug)).not.toContain(live[0].slug);
   });
 });
 

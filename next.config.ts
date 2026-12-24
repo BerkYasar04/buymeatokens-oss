@@ -3,6 +3,9 @@ import type { NextConfig } from "next";
 const nextConfig: NextConfig = {
   images: {
     qualities: [75, 90],
+    // The only local files the image optimizer may copy. It keeps what it fetches for hours, so it must not be able to
+    // fetch uploaded photos (/api/avatar), which have to go when their account does.
+    localPatterns: [{ pathname: "/ataturk/**", search: "" }],
     remotePatterns: [
       { protocol: "https", hostname: "avatars.githubusercontent.com", port: "", pathname: "/u/*", search: "?v=4" },
     ],

@@ -421,9 +421,11 @@ describe("fields", () => {
     );
     // No repo link needed: the server falls back to the saved project details.
     expect(renderToStaticMarkup(<DescriptionField defaultValue="" ai={{ projectUrl: "" }} />)).toContain("Write with AI");
-    // In the editor's toolbar, just before Write / Preview.
+    // Beside the heading, after the formatting buttons; the text is written in place, so there's no Write / Preview.
     const html = renderToStaticMarkup(<DescriptionField defaultValue="" ai={{ projectUrl: "https://github.com/a/b" }} />);
     expect(html.indexOf("Write with AI")).toBeGreaterThan(html.indexOf('aria-label="Formatting"'));
-    expect(html.indexOf("Write with AI")).toBeLessThan(html.indexOf('aria-label="Description mode"'));
+    expect(html.indexOf("Write with AI")).toBeLessThan(html.indexOf('name="bio"'));
+    expect(html).not.toContain('aria-label="Description mode"');
+    expect(html).toContain('placeholder="What are you building?"');
   });
 });

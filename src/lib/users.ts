@@ -17,7 +17,6 @@ export type User = {
   displayName: string;
   bio: string;
   avatarUrl: string | null;
-  unitPriceCents: number;
   stripeKeyEnc: string | null;
   stripeMode: StripeMode | null;
   usdcAddress: string | null;
@@ -75,7 +74,6 @@ function mapUser(r: Row): User {
     displayName: str(r.display_name) ?? "",
     bio: str(r.bio) ?? "",
     avatarUrl: str(r.avatar_url),
-    unitPriceCents: num(r.unit_price_cents) ?? 500,
     stripeKeyEnc: str(r.stripe_key_enc),
     stripeMode: mode === "test" || mode === "live" ? mode : null,
     usdcAddress: str(r.usdc_address),
@@ -221,7 +219,9 @@ export async function upsertAuthUser(input: {
   );
   if (!inserted) {
     await run(
-      `UPDATE users SET login = ?, avatar_url = COALESCE(?, avatar_url), email = COALESCE(?, email)
+      `UPDATE users SET login = ?,
+         avatar_url = CASE WHEN avatar_uploaded_at IS NULL THEN COALESCE(?, avatar_url) ELSE avatar_url END,
+         email = COALESCE(?, email)
        WHERE auth_id = ?`,
       [input.login, input.avatarUrl, input.email, input.authId],
     );
@@ -301,10 +301,6 @@ export async function setDisplayName(id: string, displayName: string) {
   await run("UPDATE users SET display_name = ? WHERE id = ?", [displayName, id]);
 }
 
-export async function setPrice(id: string, unitPriceCents: number) {
-  await run("UPDATE users SET unit_price_cents = ? WHERE id = ?", [unitPriceCents, id]);
-}
-
 // Last line of defence: the forms check names and give a message; this stops any other caller.
 function assertProjectName(name: string | null | undefined) {
   if (name && validateProjectName(name)) throw new Error("Project name not allowed");
@@ -345,9 +341,8 @@ export async function setSocials(id: string, socials: Socials) {
 }
 
 export type ProfileUpdate = {
-  displayName: string;
-  bio: string;
-  unitPriceCents: number;
+  displayName?: string;
+  bio?: string;
   projectUrl?: string | null;
   projectName?: string | null;
   tokenUse?: string;
@@ -357,10 +352,18 @@ export type ProfileUpdate = {
   socials?: Socials;
 };
 
-/** The settings page saves everything at once. Fields left out keep their current value. */
+/** Each row on the settings page saves its own fields. Fields left out keep their current value. */
 export async function updateProfile(id: string, profile: ProfileUpdate) {
-  const sets = ["display_name = ?", "bio = ?", "unit_price_cents = ?"];
-  const args: Arg[] = [profile.displayName, profile.bio, profile.unitPriceCents];
+  const sets: string[] = [];
+  const args: Arg[] = [];
+  if (profile.displayName !== undefined) {
+    sets.push("display_name = ?");
+    args.push(profile.displayName);
+  }
+  if (profile.bio !== undefined) {
+    sets.push("bio = ?");
+    args.push(profile.bio);
+  }
   if (profile.projectUrl !== undefined) {
     assertProjectName(profile.projectName);
     sets.push("project_url = ?", "project_name = ?");
@@ -382,6 +385,7 @@ export async function updateProfile(id: string, profile: ProfileUpdate) {
     sets.push("socials = ?");
     args.push(JSON.stringify(profile.socials));
   }
+  if (!sets.length) return;
   await run(`UPDATE users SET ${sets.join(", ")} WHERE id = ?`, [...args, id]);
 }
 
@@ -426,4 +430,9 @@ export async function setPaypalEmail(id: string, email: string | null) {
 /** True when the creator can take at least one kind of payment. */
 export function hasPaymentMethod(user: Pick<User, "stripeKeyEnc" | "usdcAddress" | "paypalEmail">): boolean {
   return Boolean(user.stripeKeyEnc || user.usdcAddress || user.paypalEmail);
+}
+
+/** True when real money can arrive: PayPal, USDC or a live Stripe key. A Stripe test key alone is not enough. */
+export function hasLivePaymentMethod(user: Pick<User, "stripeKeyEnc" | "stripeMode" | "usdcAddress" | "paypalEmail">): boolean {
+  return Boolean(user.usdcAddress || user.paypalEmail || (user.stripeKeyEnc && user.stripeMode !== "test"));
 }

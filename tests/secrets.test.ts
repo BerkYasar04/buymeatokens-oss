@@ -99,6 +99,10 @@ describe("redaction", () => {
     expect(redactSecrets(`${SECRET_KEY} whsec_abcdef123 ghp_${"a".repeat(36)} Bearer abc.def.ghijklmnop`)).toBe(
       "[redacted] [redacted] [redacted] [redacted]",
     );
+    // Fine-grained personal access tokens: github_pat_, 22 characters, an underscore, 59 characters.
+    const fineGrained = `github_pat_${"A1".repeat(11)}_${"b2".repeat(29)}c`;
+    expect(redactSecrets(`Bad credentials: ${fineGrained}.`)).toBe("Bad credentials: [redacted].");
+    expect(`token ${fineGrained}`).toMatch(SECRET_PREFIX_RE);
     expect(redactSecrets("cs_live_a1b2c3 and 0xabc stay")).toBe("cs_live_a1b2c3 and 0xabc stay");
     expect(new StripeApiError(`No such key ${LIVE_KEY}`, 401).message).toBe("No such key [redacted]");
     expect(describeForLog(new Error(`boom ${SECRET_KEY}`))).toBe("Error: boom [redacted]");

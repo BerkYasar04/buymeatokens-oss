@@ -10,7 +10,10 @@ const done = () => new Response(null, { status: 204, headers: { "Cache-Control":
 
 /**
  * Counts a visit to a creator page, or a press of its support button, for the creator's Analytics tab. The page
- * sends { kind, ref, referrer } with navigator.sendBeacon. The answer is always 204, whether or not it counted.
+ * sends { kind, ref, referrer } with navigator.sendBeacon: kind is "view" or "start", ref is the ?ref= tag and
+ * referrer is the referring host only, never a path or query. Other fields are ignored and a field of the wrong
+ * type drops the event. A full referrer URL from an older cached page is reduced to its host before it is used.
+ * The answer is always 204, whether or not it counted.
  * Not counted: other sites posting here, bots and scripts, and the creator looking at their own page.
  */
 export async function POST(req: Request, { params }: { params: Promise<{ username: string }> }) {
@@ -27,8 +30,10 @@ export async function POST(req: Request, { params }: { params: Promise<{ usernam
   } catch {
     return done();
   }
-  const kind: VisitKind | null = body?.kind === "view" || body?.kind === "start" ? body.kind : null;
+  if (!body || typeof body !== "object") return done();
+  const kind: VisitKind | null = body.kind === "view" || body.kind === "start" ? body.kind : null;
   if (!kind) return done();
+  for (const field of [body.ref, body.referrer]) if (field !== undefined && typeof field !== "string") return done();
 
   try {
     const creator = await getUserByUsername(normalizeUsername((await params).username));

@@ -11,6 +11,9 @@ export const INK = "#1c1c1e";
 export const LILAC = "#cdd2fb";
 export const LILAC_SOFT = "#eef0fe";
 export const IRIS = "#5b6cf2";
+export const IRIS_INK = "#4858cf";
+export const PAPER = "#f5f5f7";
+export const SLATE = "#66666b";
 export const WHITE = "#ffffff";
 
 // The </> mark and the ↗ arrow from the site, drawn on a 16×16 grid.
@@ -21,12 +24,18 @@ export const ARROW_PATH = "M4.5 11.5 11.5 4.5M5.5 4.5h6v6";
  * Colour sets. `bg`/`fg` are the badge and its label; `tile`/`tileInk` the round logo tile; `chip`/`chipInk` the
  * token count; `edge` a hairline that keeps the shape visible on backgrounds of the same colour.
  */
-const THEMES = {
+export const THEMES = {
   dark: { bg: INK, fg: WHITE, tile: LILAC, tileInk: INK, chip: LILAC, chipInk: INK, edge: WHITE, edgeOpacity: 0.14 },
   light: { bg: WHITE, fg: INK, tile: LILAC, tileInk: INK, chip: LILAC_SOFT, chipInk: IRIS, edge: INK, edgeOpacity: 0.14 },
   iris: { bg: IRIS, fg: WHITE, tile: WHITE, tileInk: IRIS, chip: WHITE, chipInk: IRIS, edge: WHITE, edgeOpacity: 0.2 },
   lilac: { bg: LILAC, fg: INK, tile: INK, tileInk: WHITE, chip: INK, chipInk: WHITE, edge: INK, edgeOpacity: 0.1 },
+  paper: { bg: PAPER, fg: INK, tile: IRIS_INK, tileInk: WHITE, chip: WHITE, chipInk: IRIS_INK, edge: INK, edgeOpacity: 0.12 },
+  slate: { bg: SLATE, fg: WHITE, tile: WHITE, tileInk: INK, chip: WHITE, chipInk: INK, edge: WHITE, edgeOpacity: 0.16 },
+  mist: { bg: LILAC_SOFT, fg: INK, tile: IRIS_INK, tileInk: WHITE, chip: IRIS_INK, chipInk: WHITE, edge: IRIS, edgeOpacity: 0.2 },
 } as const satisfies Record<BadgeTheme, unknown>;
+
+/** Prefix for a badge that shows test-mode support, so nobody reads it as real money. */
+export const TEST_MARK = "Test ";
 
 const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&apos;" };
 export const esc = (value: string) => value.replace(/[&<>"']/g, (c) => ESCAPES[c] ?? c);
@@ -118,9 +127,9 @@ function buttonBadge(count: string | null, t: (typeof THEMES)[BadgeTheme], title
  * Shields-height badge for badge rows: [ </> buy me AI tokens | 12M tokens ]. It always shows a count, starting at
  * "0M tokens" before the first support.
  */
-function flatBadge(count: string | null, t: (typeof THEMES)[BadgeTheme]): string {
+function flatBadge(count: string | null, t: (typeof THEMES)[BadgeTheme], test: boolean): string {
   const h = 20;
-  const shown = count ?? `${formatTokens(0)} tokens`;
+  const shown = count ?? `${test ? TEST_MARK : ""}${formatTokens(0)} tokens`;
   const label = run(INTER_TIGHT_600, "buy me AI tokens", 11, 0.005);
   const value = run(INTER_TIGHT_700, shown, 11, 0.005);
   const labelX = 4 + 12 + 5;
@@ -169,10 +178,10 @@ function pillBadge(count: string | null, t: (typeof THEMES)[BadgeTheme]): string
   );
 }
 
-/** `count` is e.g. "12M tokens", or null when the creator hasn't received support yet. */
-export function renderBadge(count: string | null, style: BadgeStyle = "button", theme: BadgeTheme = "dark"): string {
+/** `count` is e.g. "12M tokens", or null when the creator hasn't received support yet. `test` marks the flat badge's zero label. */
+export function renderBadge(count: string | null, style: BadgeStyle = "button", theme: BadgeTheme = "dark", test = false): string {
   const t = THEMES[theme];
-  return style === "flat" ? flatBadge(count, t) : style === "pill" ? pillBadge(count, t) : buttonBadge(count, t);
+  return style === "flat" ? flatBadge(count, t, test) : style === "pill" ? pillBadge(count, t) : buttonBadge(count, t);
 }
 
 /**
@@ -180,16 +189,16 @@ export function renderBadge(count: string | null, style: BadgeStyle = "button", 
  * tokens. The exact percentage is in the title. With no goal it falls back to the regular button badge, with the
  * token count.
  */
-export function goalBadge(reached: number, goal: number, theme: BadgeTheme = "dark", count: string | null = null): string {
+export function goalBadge(reached: number, goal: number, theme: BadgeTheme = "dark", count: string | null = null, test = false): string {
   const t = THEMES[theme];
   if (goal <= 0) return buttonBadge(count, t);
-  const amounts = `${formatTokens(reached)} / ${formatTokens(goal)}`;
+  const amounts = `${test ? TEST_MARK : ""}${formatTokens(reached)} / ${formatTokens(goal)}`;
   const percent = Math.floor((reached / goal) * 100);
   return buttonBadge(amounts, t, `Buy me AI tokens: ${percent}% of goal (${amounts} tokens)`);
 }
 
 /** Button layout with a supporter count in the chip: [ </>  Buy me AI tokens  (12 supporters) ]. */
-export function supportersBadge(supporters: number, theme: BadgeTheme = "dark"): string {
+export function supportersBadge(supporters: number, theme: BadgeTheme = "dark", test = false): string {
   const t = THEMES[theme];
-  return buttonBadge(`${supporters} supporter${supporters === 1 ? "" : "s"}`, t);
+  return buttonBadge(`${test ? TEST_MARK : ""}${supporters} supporter${supporters === 1 ? "" : "s"}`, t);
 }

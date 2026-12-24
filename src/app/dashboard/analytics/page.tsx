@@ -69,7 +69,7 @@ export default async function AnalyticsPage({ searchParams }: Props) {
 
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         <Reveal delay={60} className="lg:col-span-7">
-          <VisitsCard range={range} buckets={data.buckets} totals={data.totals} previous={data.previous} />
+          <VisitsCard key={range} range={range} buckets={data.buckets} totals={data.totals} previous={data.previous} />
         </Reveal>
         <Reveal delay={90} className="lg:col-span-5">
           <Funnel totals={data.totals} previous={data.previous} />
@@ -80,7 +80,7 @@ export default async function AnalyticsPage({ searchParams }: Props) {
         </Reveal>
         <div className="flex flex-col gap-4 lg:col-span-5 [&>:last-child]:flex-1">
           <Reveal delay={150}>
-            <div className="card p-6 sm:p-7">
+            <div className="card card-inset">
               <CardHead title="Share links" />
               <p className="mt-2 text-sm leading-relaxed text-muted">
                 Posting your page somewhere? Use the link for that place, and its visits show up here under its name.
@@ -90,7 +90,7 @@ export default async function AnalyticsPage({ searchParams }: Props) {
             </div>
           </Reveal>
           <Reveal delay={210}>
-            <div className="card flex h-full flex-col p-6 sm:p-7">
+            <div className="card card-inset flex h-full flex-col">
               <CardHead title="How visits are counted" />
               <ul className="mt-4 space-y-3.5">
                 {COUNTING.map((item) => (
@@ -147,7 +147,7 @@ function Funnel({ totals, previous }: { totals: FunnelTotals; previous: FunnelTo
     { icon: "check", label: "Supported", value: totals.supported, note: totals.cents > 0 ? formatUsd(totals.cents) : undefined },
   ];
   return (
-    <div className="card flex h-full flex-col p-6 sm:p-7">
+    <div className="card card-inset flex h-full flex-col">
       <CardHead title="Conversion">
         {rate !== null && before !== null && (rate > 0 || before > 0) && (
           <span
@@ -262,7 +262,7 @@ function Sources({ sources, pageUrl }: { sources: SourceStats[]; pageUrl: string
   const more = sources.slice(SOURCES_SHOWN);
   const head = "text-right text-xs font-medium text-muted";
   return (
-    <div className="card h-full p-6 sm:p-7">
+    <div className="card card-inset h-full">
       <CardHead title="Where visitors come from" />
       {sources.length === 0 ? (
         <div className="mt-6 flex flex-col items-center rounded-2xl border border-dashed border-line px-6 py-10 text-center">

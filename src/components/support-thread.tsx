@@ -2,6 +2,7 @@
 
 import { useEffect, useState, useTransition } from "react";
 import { likeSupportAction, replyToSupportAction } from "@/app/dashboard/support-actions";
+import { Message } from "@/components/form-message";
 import { SolidGlyph, Spinner } from "@/components/glyph";
 import { timeAgo } from "@/lib/format";
 
@@ -185,7 +186,11 @@ export function SupportThread({
         </div>
       )}
 
-      {error && <p className="mt-2 text-xs text-red-700">{error}</p>}
+      {error && (
+        <Message role="alert" className="mt-2">
+          {error}
+        </Message>
+      )}
     </div>
   );
 }

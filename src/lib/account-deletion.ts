@@ -5,7 +5,7 @@ import { accountDeleteDays } from "./legal/config";
 // Deleting an account removes, in one statement (all or nothing):
 //   - the users row: GitHub id, login, email, name, avatar, page content, payment details (PayPal email, wallet
 //     address) and the encrypted Stripe key, subscription fields and the Terms acceptance
-//   - the support recorded on the page (supporter names, messages, replies, amounts, references)
+//   - the support recorded on the page (supporter names, messages, replies, amounts, references) and its PayPal refunds
 //   - early-access applications and waitlist entries made with the same GitHub login or email
 //   - badge copy counts, email-flow rows, support email rows, Discord message rows, the encrypted Discord webhook URL
 //     (a column of the users row) and "Write with AI" draft counts (deleted with the user through ON DELETE CASCADE),
@@ -58,6 +58,11 @@ export async function deleteAccount(userId: string, source: DeletionSource, now 
   const rs = await query(
     `WITH target AS (
        SELECT id, lower(login) AS login, lower(NULLIF(email, '')) AS email FROM users WHERE id = ?
+     ),
+     -- Sees the donations as they were before this statement, so their PayPal transaction ids are still there.
+     removed_refunds AS (
+       DELETE FROM paypal_refunds
+       WHERE parent_txn_id IN (SELECT tx_hash FROM donations WHERE creator_id IN (SELECT id FROM target))
      ),
      removed_support AS (
        DELETE FROM donations WHERE creator_id IN (SELECT id FROM target) RETURNING id

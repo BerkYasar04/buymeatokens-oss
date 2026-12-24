@@ -49,28 +49,24 @@ import { TERMS_VERSION } from "../src/lib/legal/config";
 import { homePathFor } from "../src/lib/access";
 import { GoalProgress, SocialLinks } from "../src/components/creator-profile";
 import { goalReached, unitsSince } from "../src/lib/donations";
-import { normalizeProjectUrl, parseGoalUnits, parsePriceUsd, parseThankYou, projectNameFromUrl } from "../src/lib/profile";
-import { SETUP_STEPS, canOpenStep, filledSteps, resumePath, setupProgress } from "../src/lib/setup";
+import { normalizeProjectUrl, parseGoalUnits, parseThankYou, projectNameFromUrl } from "../src/lib/profile";
+import { SETUP_STEPS, canOpenStep, resumePath, setupProgress } from "../src/lib/setup";
 import { CreatorPageBody } from "../src/components/creator-page";
 import { loadCreatorPage } from "../src/lib/creator-page-data";
 import { normalizeSocial, parseSocials, socialEntries, socialInputValue } from "../src/lib/socials";
 import { getUserById, setGoal } from "../src/lib/users";
-import {
-  advanceStepAction,
-  checkUsernameAction,
-  claimUsernameAction,
-  saveDescriptionAction,
-  saveGoalAction,
-  savePriceAction,
-  saveProjectAction,
-  saveSocialsAction,
-  saveTokenUseAction,
-} from "../src/app/onboarding/actions";
+import { advanceStepAction, checkUsernameAction, claimUsernameAction, saveProjectAction } from "../src/app/onboarding/actions";
+import SetupStepPage from "../src/app/onboarding/[step]/page";
+import SetupDonePage from "../src/app/onboarding/done/page";
+import { ProjectStep } from "../src/app/onboarding/step-forms";
+import { FormMessage } from "../src/components/form-message";
+import { ProjectFields } from "../src/components/profile-fields";
+import { PROJECT_REPOS_ERROR } from "../src/lib/repo-search";
 import { updateProfileAction } from "../src/app/dashboard/actions";
 
 const NOW = 1_800_000_000_000;
-/** Both consent boxes ticked, as the page-claim form sends them. */
-const AGREED = { acceptTerms: "on", confirmAge: "on" };
+/** Both documents accepted and age confirmed, as the page-claim form sends them. */
+const AGREED = { acceptTerms: "on", acceptPrivacy: "on", confirmAge: "on" };
 
 function form(fields: Record<string, string>) {
   const data = new FormData();
@@ -101,6 +97,10 @@ async function signup(id = "maker", login = "maker") {
 }
 
 const user = async () => (await getUserById(mocks.userId))!;
+
+/** Sets the goal the way its Settings row does: the row sends only the goal. The guided setup doesn't ask for one. */
+const saveGoal = (goal: string, goalPeriod?: string) =>
+  run(() => updateProfileAction({}, form({ goal, ...(goalPeriod === undefined ? {} : { goalPeriod }) })));
 
 beforeAll(async () => {
   mocks.db = new PGlite();
@@ -171,11 +171,7 @@ describe("social links", () => {
 });
 
 describe("page detail parsing", () => {
-  it("validates price, goal and project links", () => {
-    expect(parsePriceUsd("5")).toBe(5);
-    expect(parsePriceUsd("0")).toBeNull();
-    expect(parsePriceUsd("101")).toBeNull();
-    expect(parsePriceUsd("4.5")).toBeNull();
+  it("validates goals and project links", () => {
     expect(parseGoalUnits("")).toEqual({ units: null });
     expect(parseGoalUnits("50M")).toEqual({ units: 50 });
     expect(parseGoalUnits("1,000")).toEqual({ units: 1000 });
@@ -185,7 +181,10 @@ describe("page detail parsing", () => {
     expect(normalizeProjectUrl("https://github.com/me/tool/tree/main?x=1")).toEqual({ url: "https://github.com/me/tool" });
     expect(normalizeProjectUrl("https://github.com/me")).toHaveProperty("error");
     expect(normalizeProjectUrl("ftp://files.example.com")).toHaveProperty("error");
-    expect(normalizeProjectUrl("mytool.dev/docs")).toEqual({ url: "https://mytool.dev/docs" });
+    // A project is a GitHub repository: other sites, YouTube links included, are refused.
+    expect(normalizeProjectUrl("mytool.dev/docs")).toEqual({ error: expect.stringContaining("GitHub repository") });
+    expect(normalizeProjectUrl("https://www.youtube.com/watch?v=lbNnsLrKqy4")).toEqual({ error: expect.stringContaining("GitHub repository") });
+    expect(normalizeProjectUrl("www.github.com/me/tool")).toEqual({ url: "https://github.com/me/tool" });
     expect(projectNameFromUrl("https://github.com/me/tool")).toBe("tool");
     expect(projectNameFromUrl("https://www.mytool.dev/")).toBe("mytool.dev");
   });
@@ -202,88 +201,200 @@ describe("page detail parsing", () => {
 });
 
 describe("guided setup", () => {
-  it("walks a new creator through every step in order and finishes", async () => {
+  it("walks a new creator through the three steps in order and finishes on payments", async () => {
     await signup();
     expect(homePathFor(await user())).toBe("/onboarding");
     expect(resumePath(await user())).toBe("/onboarding/name");
 
     // Steps ahead of the creator can't be skipped into.
-    expect(await run(() => advanceStepAction(form({ step: "socials" })))).toEqual({ redirect: "/onboarding" });
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding" });
 
     expect(await run(() => claimUsernameAction({}, form({ username: "Maker", displayName: "  Maker  ", ...AGREED })))).toEqual({
-      redirect: "/onboarding/payments",
+      redirect: "/onboarding/project",
     });
     expect((await user()).username).toBe("maker");
-    expect(homePathFor(await user())).toBe("/onboarding/payments");
-    expect(await run(() => advanceStepAction(form({ step: "socials" })))).toEqual({ redirect: "/onboarding/payments" });
-
-    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/price" });
-    expect(await run(() => savePriceAction({}, form({ price: "0" })))).toEqual({
-      state: { error: expect.stringContaining("between $1 and $100") },
-    });
-    expect(await run(() => savePriceAction({}, form({ price: "7" })))).toEqual({ redirect: "/onboarding/project" });
-    expect((await user()).unitPriceCents).toBe(700);
+    expect(homePathFor(await user())).toBe("/onboarding/project");
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/project" });
+    // Only the project and payments steps can be skipped; anything else is ignored.
+    for (const step of ["name", "price", "tokens", "done"]) await run(() => advanceStepAction(form({ step })));
+    expect((await user()).setupProgress).toBe(1);
 
     expect(await run(() => saveProjectAction({}, form({ projectUrl: "github.com/maker/tool", projectName: "" })))).toEqual({
-      redirect: "/onboarding/description",
+      redirect: "/onboarding/payments",
     });
-    expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/tool", projectName: "tool" });
+    expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/tool", projectName: "tool", setupDoneAt: null });
 
-    expect(await run(() => saveDescriptionAction({}, form({ bio: "   " })))).toEqual({
-      state: { error: expect.stringContaining("skip") },
-    });
-    expect(await run(() => saveDescriptionAction({}, form({ bio: "**Tool** for makers." })))).toEqual({
-      redirect: "/onboarding/tokens",
-    });
-    expect(await run(() => saveTokenUseAction({}, form({ tokenUse: "x".repeat(501) })))).toEqual({
-      state: { error: expect.stringContaining("500") },
-    });
-    expect(await run(() => saveTokenUseAction({}, form({ tokenUse: " Claude Code for refactors \n" })))).toEqual({
-      redirect: "/onboarding/goal",
-    });
-    expect((await user()).tokenUse).toBe("Claude Code for refactors");
-
-    expect(await run(() => saveGoalAction({}, form({ goal: "50" })))).toEqual({ redirect: "/onboarding/socials" });
-    expect(await user()).toMatchObject({ goalUnits: 50, goalStartedAt: NOW });
-
-    expect(await run(() => saveSocialsAction({}, form({ social_x: "not a handle!" })))).toEqual({
-      state: { error: expect.stringContaining("X:") },
-    });
-    expect((await user()).setupDoneAt).toBeNull();
-    expect(
-      await run(() => saveSocialsAction({}, form({ social_github: "maker", social_website: "maker.dev" }))),
-    ).toEqual({ redirect: "/onboarding/done" });
-
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/done" });
     const done = await user();
-    expect(done.socials).toEqual({ github: "https://github.com/maker", website: "https://maker.dev/" });
     expect(done.setupDoneAt).toBe(NOW);
-    expect(setupProgress(done)).toBe(8);
+    expect(setupProgress(done)).toBe(3);
     expect(homePathFor(done)).toBe("/dashboard");
-    expect(filledSteps(done)).toEqual({
-      name: true, payments: false, price: true, project: true, description: true, tokens: true, goal: true, socials: true,
-    });
     expect(mocks.revalidatePath).toHaveBeenCalledWith("/maker");
   });
 
   it("lets a creator go back without losing their place, and returns finished creators to the summary", async () => {
     await signup();
     await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
-    await run(() => advanceStepAction(form({ step: "payments" })));
-    await run(() => savePriceAction({}, form({ price: "5" })));
+    expect(canOpenStep(await user(), "payments")).toBe(false);
+    expect(await run(() => advanceStepAction(form({ step: "project" })))).toEqual({ redirect: "/onboarding/payments" });
     // Back to step 1: the address is kept, only the display name changes, and progress doesn't drop.
     expect(await run(() => claimUsernameAction({}, form({ username: "other", displayName: "New Name", ...AGREED })))).toEqual({
-      redirect: "/onboarding/payments",
+      redirect: "/onboarding/project",
     });
-    expect(await user()).toMatchObject({ username: "maker", displayName: "New Name", setupProgress: 3 });
-    expect(resumePath(await user())).toBe("/onboarding/project");
-    expect(canOpenStep(await user(), "project")).toBe(true);
-    expect(canOpenStep(await user(), "description")).toBe(false);
+    expect(await user()).toMatchObject({ username: "maker", displayName: "New Name", setupProgress: 2 });
+    expect(resumePath(await user())).toBe("/onboarding/payments");
+    expect(canOpenStep(await user(), "payments")).toBe(true);
 
-    for (const step of ["project", "description", "tokens"]) await run(() => advanceStepAction(form({ step })));
-    await run(() => saveGoalAction({}, form({ goal: "" })));
-    expect(await run(() => advanceStepAction(form({ step: "socials" })))).toEqual({ redirect: "/onboarding/done" });
-    expect((await user()).goalUnits).toBeNull();
-    expect(await run(() => saveGoalAction({}, form({ goal: "25" })))).toEqual({ redirect: "/onboarding/done" });
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/done" });
+    // Editing a step of a finished setup goes back to the summary.
+    expect(await run(() => saveProjectAction({}, form({ projectUrl: "github.com/maker/tool", projectName: "Tool" })))).toEqual({
+      redirect: "/onboarding/done",
+    });
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/done" });
+    expect((await user()).setupDoneAt).toBe(NOW);
+  });
+
+  it("sends old step links to the setup, or to the Settings field the step moved to", async () => {
+    await signup();
+    const open = (step: string) => run(() => SetupStepPage({ params: Promise.resolve({ step }) }));
+    expect(await open("goal")).toEqual({ redirect: "/onboarding/name" });
+    await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
+    expect(await open("tokens")).toEqual({ redirect: "/onboarding/project" });
+    await run(() => advanceStepAction(form({ step: "project" })));
+    expect(await open("description")).toEqual({ redirect: "/onboarding/payments" });
+    await run(() => advanceStepAction(form({ step: "payments" })));
+    expect(await open("price")).toEqual({ redirect: "/dashboard/settings" });
+    expect(await open("description")).toEqual({ redirect: "/dashboard/settings#about" });
+    expect(await open("tokens")).toEqual({ redirect: "/dashboard/settings#token-use" });
+    expect(await open("goal")).toEqual({ redirect: "/dashboard/settings#goal" });
+    expect(await open("socials")).toEqual({ redirect: "/dashboard/settings#links" });
+    await expect(open("constructor")).rejects.toThrow("NOT_FOUND");
+  });
+
+  it("ends on the summary with Customize page and Open page once somebody can pay", async () => {
+    await signup();
+    await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
+    await run(() => advanceStepAction(form({ step: "project" })));
+    await run(() => advanceStepAction(form({ step: "payments" })));
+    const summary = async () => {
+      const page = await run(() => SetupDonePage({ searchParams: Promise.resolve({}) }));
+      if (!("state" in page)) throw new Error(`summary redirected to ${page.redirect}`);
+      return renderToStaticMarkup(page.state);
+    };
+
+    await query("UPDATE users SET paypal_email = ? WHERE id = 'maker'", ["maker@example.com"]);
+    const live = await summary();
+    expect(live).toMatch(/href="\/dashboard\/settings"[^>]*>Customize page</);
+    expect(live).toContain("live.");
+    expect(live).not.toContain("Add to your page");
+    expect(live).not.toContain("Go to dashboard");
+    expect(live).not.toContain("/onboarding/payments");
+    expect(live).toMatch(/href="\/maker"[^>]*>Open page/);
+  });
+
+  it("shows a preview instead of the share actions while nobody can pay for real", async () => {
+    await signup();
+    await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
+    await run(() => advanceStepAction(form({ step: "project" })));
+    await run(() => advanceStepAction(form({ step: "payments" })));
+    const summary = async (columns: string) => {
+      await query(`UPDATE users SET stripe_key_enc = NULL, stripe_mode = NULL, paypal_email = NULL, usdc_address = NULL WHERE id = 'maker'`);
+      await query(`UPDATE users SET ${columns} WHERE id = 'maker'`);
+      const page = await run(() => SetupDonePage({ searchParams: Promise.resolve({}) }));
+      if (!("state" in page)) throw new Error(`summary redirected to ${page.redirect}`);
+      return renderToStaticMarkup(page.state);
+    };
+
+    const noProvider = await summary("paypal_email = NULL");
+    expect(noProvider).toContain("Your page is a preview");
+    expect(noProvider).toContain("Connect a payment method to start receiving support");
+    expect(noProvider).not.toContain("test mode");
+    expect(noProvider).toMatch(/href="\/dashboard\/stripe"[^>]*>Set up payments</);
+    expect(noProvider).toMatch(/href="\/maker"[^>]*>Preview page</);
+    expect(noProvider).not.toContain("Your link");
+    expect(noProvider).not.toContain("README badge");
+
+    const preview = await summary("stripe_key_enc = 'enc', stripe_mode = 'test'");
+    expect(preview).toContain("Your page is a preview");
+    expect(preview).toContain("no real money comes in yet");
+    expect(preview).not.toContain("Connect a payment method");
+    expect(preview).toMatch(/href="\/dashboard\/stripe"[^>]*>Set up payments</);
+    expect(preview).toMatch(/href="\/maker"[^>]*>Preview page</);
+    expect(preview).not.toContain("Your link");
+    expect(preview).not.toContain("README badge");
+
+    for (const columns of [
+      "stripe_key_enc = 'enc', stripe_mode = 'live'",
+      "stripe_key_enc = 'enc', stripe_mode = 'test', paypal_email = 'maker@example.com'",
+      "stripe_key_enc = 'enc', stripe_mode = 'test', usdc_address = '0x00000000000000000000000000000000000d3e00'",
+    ]) {
+      const live = await summary(columns);
+      expect(live, columns).toContain("live.");
+      expect(live, columns).toContain("Your link");
+      expect(live, columns).not.toContain("a preview");
+    }
+  });
+
+  it("shows errors and results one way: an icon and the text, with no box", () => {
+    const error = renderToStaticMarkup(<FormMessage state={{ error: "Enter your PayPal email address." }} />);
+    const saved = renderToStaticMarkup(<FormMessage state={{ message: "Saved." }} />);
+    for (const html of [error, saved]) {
+      expect(html).toContain("<svg");
+      expect(html).not.toMatch(/bg-(red|emerald)-50|border-(red|emerald)-200|rounded-xl|Check your details/);
+    }
+    expect(error).toContain('role="alert"');
+    expect(error).toContain("text-red-700");
+    expect(saved).toContain('role="status"');
+    expect(renderToStaticMarkup(<FormMessage state={{}} />)).toBe("");
+  });
+
+  it("offers Try again once when the repos couldn't load, and not for other search errors", () => {
+    const picker = (reposError: string) =>
+      renderToStaticMarkup(<ProjectFields defaultUrl="" defaultName="" repos={[]} searchEnabled reposError={reposError} />);
+    const failed = picker(PROJECT_REPOS_ERROR);
+    expect(failed.match(/Try again/g)).toHaveLength(1);
+    expect(failed).toContain("or paste a link.");
+    expect(picker("Please sign in again to search your repos.")).not.toContain("Try again");
+  });
+
+  it("renders the repo picker as one native radio group: a single Tab stop, arrows pick, Tab leaves for the next field", () => {
+    const repos = ["alpha", "beta", "gamma"].map((name, i) => ({ name, url: `https://github.com/maker/${name}`, stars: 30 - i, description: "" }));
+    const html = renderToStaticMarkup(<ProjectFields defaultUrl="https://github.com/maker/beta" defaultName="" repos={repos} />);
+    // The group is named by its heading.
+    expect(html).toMatch(/<p id="repos-label"[^>]*>\s*Pick one of your repos/);
+    expect(html).toMatch(/role="radiogroup"[^>]*aria-labelledby="repos-label"/);
+    // Native radios in one group (so the browser gives one Tab stop and arrow-key selection), none with its own tabindex or role.
+    const radios = html.match(/<input[^>]*type="radio"[^>]*>/g) ?? [];
+    expect(radios).toHaveLength(3);
+    for (const radio of radios) {
+      expect(radio).toContain('name="repo-pick"');
+      expect(radio).not.toMatch(/tabindex|role=/i);
+      // Not submitted with the form that holds the link and name fields.
+      expect(radio).toContain('form="repo-pick-unsubmitted"');
+    }
+    expect(radios.filter((radio) => radio.includes("checked=\"\""))).toEqual([expect.stringContaining('value="https://github.com/maker/beta"')]);
+    expect(html).not.toMatch(/<button[^>]*role="radio"/);
+    // Tab after the group goes to the next field, the link input, which follows it in the page.
+    expect(html.indexOf('id="projectUrl"')).toBeGreaterThan(html.lastIndexOf('type="radio"'));
+    expect(html).not.toMatch(/tabindex="[1-9]/i);
+    // Nothing picked: no radio is checked, and the browser sends the first Tab to the first radio.
+    const none = renderToStaticMarkup(<ProjectFields defaultUrl="" defaultName="" repos={repos} />);
+    expect(none.match(/type="radio"/g)).toHaveLength(3);
+    expect(none).not.toContain('checked=""');
+  });
+
+  it("puts the main button first in the project form, so Enter checks and saves the step instead of skipping it", () => {
+    const html = renderToStaticMarkup(
+      <ProjectStep defaultUrl="" defaultName="" repos={[]} nav={{ back: "/onboarding/name", finished: false }} />,
+    );
+    const submits = html.match(/<button[^>]*type="submit"[^>]*>/g) ?? [];
+    // Enter presses the first submit button in the form: the form's own action, which checks the link first.
+    expect(submits).toHaveLength(3);
+    expect(submits[0]).not.toMatch(/formaction|formnovalidate/i);
+    expect(submits[0]).toMatch(/tabindex="-1"/i);
+    // Skip, which saves nothing and skips the checks, only runs when it's clicked.
+    expect(submits[1]).toMatch(/formnovalidate/i);
+    expect(submits[2]).not.toMatch(/formaction|formnovalidate/i);
   });
 
   it("refuses names that are taken, reserved or malformed", async () => {
@@ -319,6 +430,76 @@ describe("existing creators and goals", () => {
     await db.close();
   });
 
+  it("puts creators who are partway through the old eight steps on the three-step scale, exactly once", async () => {
+    expect(SETUP_STEPS.map((s) => s.slug)).toEqual(["name", "project", "payments"]);
+    const db = new PGlite();
+    await db.exec(SCHEMA.split("-- The guided setup went from eight steps")[0]);
+    // Old positions: 1 name, 2 payments, 3 price, 4 project, 5 description, 6 tokens, 7 goal, 8 socials.
+    const old: [string, string | null, number, number | null][] = [
+      ["fresh", null, 0, null],
+      ["claimed", "claimed", 0, null],
+      ["named", "named", 1, null],
+      ["priced", "priced", 3, null],
+      ["linked", "linked", 4, null],
+      ["tokens", "tokens", 5, null],
+      ["socials", "socials", 7, null],
+      ["done", "done", 8, 1],
+      ["legacy", "legacy", 0, 1],
+    ];
+    for (const [id, username, progress, doneAt] of old) {
+      await db.query("INSERT INTO users (id, auth_id, username, setup_progress, setup_done_at, created_at) VALUES ($1, $2, $3, $4, $5, 1)", [
+        id,
+        `github:${id}`,
+        username,
+        progress,
+        doneAt,
+      ]);
+    }
+    await db.exec(SCHEMA);
+    // A creator already on the new scale when the schema is applied again keeps their place.
+    await db.exec("UPDATE users SET setup_progress = 2 WHERE id = 'named'");
+    await db.exec(SCHEMA);
+    const rows = (await db.query<{ id: string; username: string | null; setup_progress: number; setup_done_at: string | null }>(
+      "SELECT id, username, setup_progress, setup_done_at FROM users",
+    )).rows;
+    const resume = Object.fromEntries(
+      rows.map((r) => [
+        r.id,
+        resumePath({ username: r.username, setupProgress: r.setup_progress, setupDoneAt: r.setup_done_at === null ? null : Number(r.setup_done_at) }),
+      ]),
+    );
+    expect(resume).toEqual({
+      fresh: "/onboarding/name",
+      claimed: "/onboarding/project",
+      named: "/onboarding/payments",
+      priced: "/onboarding/project",
+      // Past the old project step only payments is left, so the step people skipped comes up once more.
+      linked: "/onboarding/payments",
+      tokens: "/onboarding/payments",
+      socials: "/onboarding/payments",
+      done: "/dashboard",
+      legacy: "/dashboard",
+    });
+    expect(Object.fromEntries(rows.map((r) => [r.id, r.setup_progress]))).toMatchObject({ priced: 1, linked: 2, tokens: 2, done: 8, legacy: 0 });
+    await db.close();
+  });
+
+  it("keeps a count saved under the old steps on payments until that step is passed", async () => {
+    await signup();
+    await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
+    // Written by the old code while a deployment was switching over, after the migration had already run.
+    await query("UPDATE users SET setup_progress = 6 WHERE id = 'maker'");
+    expect(setupProgress(await user())).toBe(2);
+    expect(resumePath(await user())).toBe("/onboarding/payments");
+    expect(await run(() => SetupDonePage({ searchParams: Promise.resolve({}) }))).toEqual({ redirect: "/onboarding/payments" });
+    // Going back to an earlier step doesn't finish the setup.
+    expect(await run(() => claimUsernameAction({}, form({ displayName: "Maker", ...AGREED })))).toEqual({ redirect: "/onboarding/project" });
+    expect(await user()).toMatchObject({ setupProgress: 6, setupDoneAt: null });
+    expect(await run(() => advanceStepAction(form({ step: "payments" })))).toEqual({ redirect: "/onboarding/done" });
+    expect(await user()).toMatchObject({ setupDoneAt: NOW });
+    expect(resumePath(await user())).toBe("/dashboard");
+  });
+
   it("counts goal progress from when the goal was set and keeps it when the number changes", async () => {
     await signup();
     await query("UPDATE users SET username = 'maker', setup_done_at = 1, terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'", [TERMS_VERSION]);
@@ -329,25 +510,23 @@ describe("existing creators and goals", () => {
         [id, mode, units, paidAt, paidAt],
       );
     await pay("before", 5, NOW - 1000);
-    await run(() => saveGoalAction({}, form({ goal: "10" })));
+    await saveGoal("10");
     await pay("after", 3, NOW + 1000);
     await pay("test", 4, NOW + 2000, "test");
     expect(await unitsSince("maker", "live", (await user()).goalStartedAt!)).toBe(3);
 
     vi.spyOn(Date, "now").mockReturnValue(NOW + 5000);
-    await run(() => saveGoalAction({}, form({ goal: "20" })));
+    await saveGoal("20");
     expect(await user()).toMatchObject({ goalUnits: 20, goalStartedAt: NOW });
-    await run(() => saveGoalAction({}, form({ goal: "" })));
+    await saveGoal("");
     expect(await user()).toMatchObject({ goalUnits: null, goalStartedAt: null });
-    await run(() => saveGoalAction({}, form({ goal: "20" })));
+    await saveGoal("20");
     expect((await user()).goalStartedAt).toBe(NOW + 5000);
   });
 
   it("refuses an offensive project name in the setup step and the settings form, saving and advancing nothing", async () => {
     await signup();
     await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
-    await run(() => advanceStepAction(form({ step: "payments" })));
-    await run(() => savePriceAction({}, form({ price: "7" })));
     const before = await user();
 
     for (const projectName of ["f.u.c.k", "Pu55y Tools", "n1gger", "fuuuuuck"]) {
@@ -363,46 +542,54 @@ describe("existing creators and goals", () => {
 
     // Corrected: the same step goes through, with the link the creator had typed.
     expect(await run(() => saveProjectAction({}, form({ projectUrl: "github.com/maker/tool", projectName: "Tool" })))).toEqual({
-      redirect: "/onboarding/description",
+      redirect: "/onboarding/payments",
     });
     expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/tool", projectName: "Tool" });
 
     // The settings form checks the same rule and keeps the saved name.
     await query("UPDATE users SET terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'", [TERMS_VERSION]);
-    const settings = form({ displayName: "Maker", bio: "", price: "5", projectUrl: "https://maker.dev", projectName: "sh1t f u c k" });
+    const settings = form({ displayName: "Maker", bio: "", projectUrl: "github.com/maker/other", projectName: "sh1t f u c k" });
     expect(await updateProfileAction({}, settings)).toEqual({
       error: "Please choose a project name without explicit or offensive language.",
     });
-    expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/tool", projectName: "Tool", unitPriceCents: 700 });
+    expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/tool", projectName: "Tool" });
   });
 
   it("drops a link-derived project name that fails the check instead of blocking the creator", async () => {
     await signup();
     await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...AGREED })));
-    await run(() => advanceStepAction(form({ step: "payments" })));
-    await run(() => savePriceAction({}, form({ price: "7" })));
     expect(await run(() => saveProjectAction({}, form({ projectUrl: "github.com/maker/fuck-tool", projectName: "" })))).toEqual({
-      redirect: "/onboarding/description",
+      redirect: "/onboarding/payments",
     });
     expect(await user()).toMatchObject({ projectUrl: "https://github.com/maker/fuck-tool", projectName: null });
   });
 
-  it("saves every page detail from the settings form, and leaves absent ones alone", async () => {
+  it("saves what a settings row sends, and leaves every other detail alone", async () => {
     await signup();
     await query(
       "UPDATE users SET username = 'maker', setup_done_at = 1, token_use = 'keep', socials = ?, terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'",
       ['{"x":"https://x.com/keep"}', TERMS_VERSION],
     );
-    expect(await updateProfileAction({}, form({ displayName: "Maker", bio: "", price: "5" }))).toEqual({
+    expect(await updateProfileAction({}, form({ displayName: "Maker", bio: "" }))).toEqual({
       message: expect.stringContaining("Saved"),
     });
     expect(await user()).toMatchObject({ tokenUse: "keep", socials: { x: "https://x.com/keep" } });
 
+    // One row, one field: the About row sends only the description.
+    expect(await updateProfileAction({}, form({ bio: " Only this " }))).toEqual({ message: expect.stringContaining("Saved") });
+    expect(await user()).toMatchObject({ displayName: "Maker", bio: "Only this", tokenUse: "keep", socials: { x: "https://x.com/keep" } });
+    expect(await updateProfileAction({}, form({}))).toEqual({ error: "There was nothing to save." });
+    // There is no price any more: a crafted one changes nothing.
+    const price = async () => Number((await query("SELECT unit_price_cents FROM users WHERE id = 'maker'")).rows[0]?.unit_price_cents);
+    const before = await price();
+    expect(await updateProfileAction({}, form({ price: "9" }))).toEqual({ error: "There was nothing to save." });
+    await updateProfileAction({}, form({ displayName: "Maker", price: "1" }));
+    expect(await price()).toBe(before);
+
     const full = form({
       displayName: "Maker",
       bio: "About",
-      price: "9",
-      projectUrl: "https://maker.dev",
+      projectUrl: "github.com/maker/docsmith",
       projectName: "",
       tokenUse: "Evals",
       goal: "100",
@@ -411,9 +598,8 @@ describe("existing creators and goals", () => {
     });
     expect(await updateProfileAction({}, full)).toEqual({ message: expect.stringContaining("Saved") });
     expect(await user()).toMatchObject({
-      unitPriceCents: 900,
-      projectUrl: "https://maker.dev/",
-      projectName: "maker.dev",
+      projectUrl: "https://github.com/maker/docsmith",
+      projectName: "docsmith",
       tokenUse: "Evals",
       goalUnits: 100,
       socials: { youtube: "https://www.youtube.com/@maker" },
@@ -448,7 +634,7 @@ describe("goal periods", () => {
   it("keeps one-time goals as they were, and applies the schema twice", async () => {
     await maker();
     await mocks.db.exec(SCHEMA);
-    await run(() => saveGoalAction({}, form({ goal: "10" })));
+    await saveGoal("10");
     expect(await user()).toMatchObject({ goalPeriod: "one-time", goalStartedAt: NOW });
     await pay("old", 4, NOW - 1000);
     await pay("new", 3, NOW + 1000);
@@ -457,7 +643,7 @@ describe("goal periods", () => {
 
   it("counts only this UTC month, with both edges exact", async () => {
     await maker();
-    await run(() => saveGoalAction({}, form({ goal: "50", goalPeriod: "monthly" })));
+    await saveGoal("50", "monthly");
     await pay("before", 1, MAY - 1);
     await pay("first", 2, MAY);
     await pay("last", 4, JUNE - 1);
@@ -481,23 +667,23 @@ describe("goal periods", () => {
 
   it("switching period mid-month counts the whole month, and keeping the field absent keeps the period", async () => {
     await maker();
-    await run(() => saveGoalAction({}, form({ goal: "50" })));
+    await saveGoal("50");
     await pay("early", 3, MAY + 1);
     await query("UPDATE users SET goal_started_at = ? WHERE id = 'maker'", [MAY + 5]); // set after the payment
     vi.spyOn(Date, "now").mockReturnValue(MID_MAY);
     expect(await reached(MID_MAY)).toBe(0);
-    await run(() => saveGoalAction({}, form({ goal: "50", goalPeriod: "monthly" })));
+    await saveGoal("50", "monthly");
     expect(await reached(MID_MAY)).toBe(3);
-    await run(() => saveGoalAction({}, form({ goal: "60" })));
+    await saveGoal("60");
     expect(await user()).toMatchObject({ goalUnits: 60, goalPeriod: "monthly" });
 
     // Back to one-time: it counts from now, so the payment from before the switch doesn't come back.
-    await run(() => saveGoalAction({}, form({ goal: "60", goalPeriod: "one-time" })));
+    await saveGoal("60", "one-time");
     expect(await user()).toMatchObject({ goalPeriod: "one-time", goalStartedAt: MID_MAY });
     expect(await reached(MID_MAY)).toBe(0);
     // Setting one-time again, or changing only the amount, keeps that start.
     vi.spyOn(Date, "now").mockReturnValue(MID_MAY + 1000);
-    await run(() => saveGoalAction({}, form({ goal: "70", goalPeriod: "one-time" })));
+    await saveGoal("70", "one-time");
     expect(await user()).toMatchObject({ goalUnits: 70, goalStartedAt: MID_MAY });
   });
 
@@ -508,16 +694,13 @@ describe("goal periods", () => {
     expect((await mocks.db.query("SELECT 1 FROM pg_indexes WHERE indexname = 'donations_goal_window'")).rows).toHaveLength(0);
   });
 
-  it("rejects a bad period in both forms and changes nothing", async () => {
+  it("rejects a bad period and changes nothing", async () => {
     await maker();
     for (const bad of ["weekly", "", "MONTHLY"]) {
-      expect(await run(() => saveGoalAction({}, form({ goal: "10", goalPeriod: bad })))).toEqual({ state: { error: expect.stringContaining("one-time or monthly") } });
-      expect(
-        await run(() => updateProfileAction({}, form({ displayName: "Maker", bio: "", price: "5", goal: "10", goalPeriod: bad }))),
-      ).toEqual({ state: { error: expect.stringContaining("one-time or monthly") } });
+      expect(await saveGoal("10", bad)).toEqual({ state: { error: expect.stringContaining("one-time or monthly") } });
     }
     expect((await user()).goalUnits).toBeNull();
-    await run(() => updateProfileAction({}, form({ displayName: "Maker", bio: "", price: "5", goal: "10", goalPeriod: "monthly" })));
+    await saveGoal("10", "monthly");
     expect(await user()).toMatchObject({ goalUnits: 10, goalPeriod: "monthly" });
   });
 
@@ -556,33 +739,6 @@ describe("thank-you note", () => {
     expect(parseThankYou(`Z${"́".repeat(266)}!`)).toEqual({ text: `Z${"́".repeat(3)}!` });
   });
 
-  it("is saved from the guided setup step, which stays the tokens step", async () => {
-    await signup();
-    await query("UPDATE users SET username = 'maker', setup_progress = 5, terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'", [TERMS_VERSION]);
-    expect(await run(() => saveTokenUseAction({}, form({ tokenUse: "Evals", thankYou: "x".repeat(281) })))).toEqual({
-      state: { error: expect.stringContaining("280") },
-    });
-    expect(await run(() => saveTokenUseAction({}, form({ tokenUse: "", thankYou: "" })))).toEqual({
-      state: { error: expect.stringContaining("skip") },
-    });
-    expect(await run(() => saveTokenUseAction({}, form({ tokenUse: "Evals", thankYou: " Thanks!\n" })))).toEqual({
-      redirect: "/onboarding/goal",
-    });
-    expect(await user()).toMatchObject({ tokenUse: "Evals", thankYou: "Thanks!", setupProgress: 6 });
-
-    // A stale or crafted submission without the field leaves the note alone.
-    await query("UPDATE users SET setup_progress = 5 WHERE id = 'maker'");
-    await run(() => saveTokenUseAction({}, form({ tokenUse: "Evals" })));
-    expect((await user()).thankYou).toBe("Thanks!");
-  });
-
-  it("counts the step as filled when only the note was given", async () => {
-    await signup();
-    await query("UPDATE users SET username = 'maker', setup_progress = 5, terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'", [TERMS_VERSION]);
-    await run(() => saveTokenUseAction({}, form({ tokenUse: "", thankYou: "Thanks!" })));
-    expect(filledSteps(await user()).tokens).toBe(true);
-  });
-
   it("is saved from settings, left alone when absent, and survives a crafted submission", async () => {
     await signup();
     await query("UPDATE users SET username = 'maker', setup_done_at = 1, thank_you = 'keep', terms_version = ?, terms_accepted_at = 1, age_confirmed_at = 1 WHERE id = 'maker'", [TERMS_VERSION]);
@@ -614,15 +770,6 @@ describe("thank-you note", () => {
     // Signed with the creator's name, so it doesn't read like a notice from the site.
     expect(html).toContain("Pinned note from Maker");
     expect(without).toContain("No supporters yet");
-  });
-
-  it("leaves every creator's setup progress as it was", async () => {
-    expect(SETUP_STEPS.map((s) => s.slug)).toEqual(["name", "payments", "price", "project", "description", "tokens", "goal", "socials"]);
-    const base = { username: "maker", setupDoneAt: null };
-    expect(resumePath({ ...base, setupProgress: 5 })).toBe("/onboarding/tokens");
-    expect(resumePath({ ...base, setupProgress: 8 })).toBe("/onboarding/done");
-    expect(resumePath({ ...base, setupProgress: 8, setupDoneAt: 1 })).toBe("/dashboard");
-    expect(setupProgress({ ...base, setupProgress: 6 })).toBe(6);
   });
 
   it("applies the schema twice and adds one column", async () => {

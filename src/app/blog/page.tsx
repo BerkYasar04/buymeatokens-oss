@@ -3,9 +3,12 @@ import Link from "next/link";
 import { ArrowUpRight } from "@/components/icons";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { CATEGORIES, categoryOf, formatPostDate, getAllPosts, type Post } from "@/lib/blog";
+import { CATEGORIES, categoryOf, formatPostDate, type Post } from "@/lib/blog";
+import { getPublishedPosts } from "@/lib/blog-store";
 import { appUrl } from "@/lib/config";
 import { jsonLdScript } from "@/lib/seo";
+
+export const dynamic = "force-dynamic";
 
 const TITLE = "Blog: spend fewer AI tokens, ship more code";
 const DESCRIPTION =
@@ -37,8 +40,8 @@ function PostMeta({ post }: { post: Post }) {
   );
 }
 
-export default function BlogIndexPage() {
-  const posts = getAllPosts();
+export default async function BlogIndexPage() {
+  const posts = await getPublishedPosts();
   const featured = posts.find((post) => post.featured) ?? posts[0];
   const base = appUrl();
   const jsonLd = {

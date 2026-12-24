@@ -7,7 +7,7 @@
 // also caps drafts per creator and per day (see src/app/draft-actions.ts).
 
 import type { RepoBrief } from "@/lib/github";
-import { BIO_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH, TOKEN_USE_MAX_LENGTH } from "@/lib/profile";
+import { BIO_MAX_LENGTH, PROJECT_NAME_MAX_LENGTH, TOKEN_USE_ITEM_MAX_LENGTH, TOKEN_USE_MAX_ITEMS } from "@/lib/profile";
 
 export const DRAFT_FIELDS = ["bio"] as const;
 export type DraftField = (typeof DRAFT_FIELDS)[number];
@@ -131,7 +131,8 @@ const fact = (text: string, max: number) => text.replace(/[<>]/g, " ").replace(/
 const factsOf = (facts: ProjectFacts) => ({
   name: fact(facts.name, PROJECT_NAME_MAX_LENGTH),
   url: fact(facts.url, 300),
-  tokenUse: fact(facts.tokenUse, TOKEN_USE_MAX_LENGTH),
+  // Six lines of up to 100 characters and the line breaks between them.
+  tokenUse: fact(facts.tokenUse, TOKEN_USE_MAX_ITEMS * (TOKEN_USE_ITEM_MAX_LENGTH + 1)),
 });
 
 /** Whether there is anything to write from when there is no repo: a name, a link or some text. */

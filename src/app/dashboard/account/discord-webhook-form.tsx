@@ -1,7 +1,8 @@
 "use client";
 
 import { useActionState } from "react";
-import { FormMessage, type ActionState } from "@/components/form-message";
+import { useFreshAnswer } from "@/components/use-fresh-answer";
+import { FormMessage, Message, type ActionState } from "@/components/form-message";
 import { SubmitButton } from "@/components/submit-button";
 import { connectDiscordAction, disconnectDiscordAction, testDiscordAction } from "./actions";
 
@@ -13,28 +14,31 @@ const LINK_BUTTON = "text-[13px] font-semibold text-ink underline underline-offs
  */
 export function DiscordWebhookForm({ hint, stopped }: { hint: string | null; stopped: boolean }) {
   const [state, action] = useActionState<ActionState, FormData>(connectDiscordAction, {});
+  const { answer, onInput } = useFreshAnswer(state);
   const [testState, testAction] = useActionState<ActionState>(testDiscordAction, {});
   return (
     <div className="space-y-3">
       {stopped && !hint && (
-        <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-sm text-red-800">
+        <Message role="alert">
           The webhook stopped working. Discord says it no longer exists, so we disconnected it. Paste a new one to start again.
-        </p>
+        </Message>
       )}
-      <form action={action} className="flex flex-col gap-2 sm:flex-row">
-        <input
-          name="webhook"
-          type="password"
-          required
-          autoComplete="off"
-          spellCheck={false}
-          aria-label="Discord webhook URL"
-          placeholder={hint ? `Replace it: https://discord.com/api/webhooks/…` : "https://discord.com/api/webhooks/…"}
-          className="field min-w-0 flex-1 font-mono"
-        />
-        <SubmitButton pendingText="Checking…">{hint ? "Replace" : "Connect"}</SubmitButton>
-      </form>
-      <FormMessage state={state} />
+      <div>
+        <form action={action} onInput={onInput} className="flex flex-col gap-2 sm:flex-row">
+          <input
+            name="webhook"
+            type="password"
+            required
+            autoComplete="off"
+            spellCheck={false}
+            aria-label="Discord webhook URL"
+            placeholder={hint ? `Replace it: https://discord.com/api/webhooks/…` : "https://discord.com/api/webhooks/…"}
+            className="field min-w-0 flex-1 font-mono"
+          />
+          <SubmitButton pendingText="Checking…">{hint ? "Replace" : "Connect"}</SubmitButton>
+        </form>
+        <FormMessage state={answer} className="mt-2" />
+      </div>
       {hint && (
         <div className="space-y-2">
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1">

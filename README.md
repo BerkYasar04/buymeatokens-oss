@@ -36,12 +36,12 @@ PayPal or USDC wallet, with 0% platform commission. Payment provider and network
 
 | | |
 |---|---|
-| **Creator pages** | GitHub login and an eight-step guided setup: name, payment method, price, project link with live GitHub stats, description, "where the tokens go" with an optional thank-you note, a funding goal (one-time, or monthly and counted per UTC month) and socials. Creators can reply to and like supporters' messages. |
+| **Creator pages** | GitHub login and a three-step guided setup: page name, project link with live GitHub stats, and a payment method. Every page uses 1M AI tokens = $1, and supporters pick 5M, 10M or 25M or any amount. The description, "where the tokens go" with an optional thank-you note, a funding goal (one-time, or monthly and counted per UTC month) and socials are set in Settings, one row each. Creators can reply to and like supporters' messages. |
 | **Write with AI** | Optional: drafts the project description from the repository's README, or from the project name and link without one (Gemini or Groq free tiers, capped per creator and per day). |
 | **Stripe** | Checkout runs on the creator's own *restricted* key (Checkout Sessions: write only), stored encrypted with AES-256-GCM. No webhooks needed; pending sessions are reconciled. |
 | **PayPal** | Classic "Buy Now" links straight to the creator, confirmed through verified IPN messages. |
 | **USDC on Base** | Wallet-to-wallet payments verified from on-chain `Transfer` logs. *Experimental:* see [known limitations](docs/payments.md#usdc-on-base-experimental). |
-| **README badges** | `/api/badge/<username>` renders an SVG with the tokens raised, in five styles and four themes, drawn from glyph outlines so it needs no web fonts. |
+| **README badges** | `/api/badge/<username>` renders an SVG with the tokens raised, in five styles and seven themes, drawn from glyph outlines so it needs no web fonts. |
 | **Creator emails** | One welcome and at most one setup reminder, sent by a minute worker with atomic delivery claims. |
 | **Fair pricing** | Free today, with no subscriptions. Pages created during early access keep lifetime free access. |
 | **Creators' data** | Terms and privacy consent with versioning, a payment history CSV, one-click account deletion, and logs that redact anything shaped like a key. |

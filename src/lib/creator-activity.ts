@@ -2,10 +2,10 @@ import { num, query, str } from "./db";
 import type { CreatorReadmeSummary } from "./readme-status";
 
 /** What was copied from the dashboard: the button badge, a compact badge (pill or flat), or the supporter wall. */
-export type BadgeStyle = "button" | "compact" | "wall";
+export type BadgeCopyKind = "button" | "compact" | "wall";
 export const REGISTRATIONS_PAGE_SIZE = 25;
 
-export async function recordBadgeCopy(userId: string, style: BadgeStyle): Promise<void> {
+export async function recordBadgeCopy(userId: string, style: BadgeCopyKind): Promise<void> {
   const now = Date.now();
   await query(
     `INSERT INTO badge_copy_stats (user_id, style, copy_count, first_copied_at, last_copied_at)

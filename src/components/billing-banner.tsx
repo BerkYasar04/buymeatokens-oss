@@ -23,14 +23,14 @@ function Strip({
 }) {
   const t = TONES[tone];
   return (
-    <div className={`flex flex-col gap-4 rounded-2xl border p-4 text-sm sm:flex-row sm:items-center ${t.box}`}>
+    <div className={`card-compact flex flex-col gap-4 rounded-2xl border text-sm sm:flex-row sm:items-center ${t.box}`}>
       <div className="flex min-w-0 flex-1 items-center gap-3.5">
         <span className={`grid size-10 shrink-0 place-items-center rounded-xl shadow-[0_1px_2px_rgba(28,28,30,0.08)] ${t.tile}`}>
           <Glyph name={icon} className="size-[18px]" />
         </span>
         <div className="min-w-0 leading-relaxed">{children}</div>
       </div>
-      {action && <div className="shrink-0 sm:pl-2">{action}</div>}
+      {action && <div className="shrink-0 self-center sm:self-auto sm:pl-2">{action}</div>}
     </div>
   );
 }

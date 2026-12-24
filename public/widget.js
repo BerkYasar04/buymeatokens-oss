@@ -4,7 +4,7 @@
  *   <script src="https://buymeatokens.com/widget.js" data-user="yourname" async></script>
  *
  * data-mode      "floating" (default): a button in the corner of the page; "inline": the button where the tag is
- * data-theme     "dark" (default), "light", "iris" or "lilac"
+ * data-theme     "dark" (default), "light", "iris", "lilac", "paper", "slate" or "mist"
  * data-position  "right" (default) or "left", for the floating button
  *
  * It only draws a link to your page. No cookies, no tracking, no requests to anyone.
@@ -35,6 +35,9 @@
     light: ["#ffffff", "#1c1c1e", "#cdd2fb", "#1c1c1e", "rgba(28,28,30,.14)"],
     iris: ["#5b6cf2", "#ffffff", "#ffffff", "#5b6cf2", "rgba(255,255,255,.2)"],
     lilac: ["#cdd2fb", "#1c1c1e", "#1c1c1e", "#ffffff", "rgba(28,28,30,.1)"],
+    paper: ["#f5f5f7", "#1c1c1e", "#4858cf", "#ffffff", "rgba(28,28,30,.12)"],
+    slate: ["#66666b", "#ffffff", "#ffffff", "#1c1c1e", "rgba(255,255,255,.16)"],
+    mist: ["#eef0fe", "#1c1c1e", "#4858cf", "#ffffff", "rgba(91,108,242,.2)"],
   };
   var t = THEMES[script.getAttribute("data-theme")] || THEMES.dark;
 

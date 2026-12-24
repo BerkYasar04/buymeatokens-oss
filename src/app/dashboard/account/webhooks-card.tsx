@@ -2,27 +2,25 @@
 
 import { useActionState, useState, useTransition } from "react";
 import { CopyButton } from "@/components/copy-field";
+import { Message } from "@/components/form-message";
 import { SubmitButton } from "@/components/submit-button";
 import type { EndpointView } from "@/lib/webhooks";
 import { addWebhookAction, deleteWebhookAction, rotateWebhookAction, testWebhookAction, type WebhookResult } from "./webhook-actions";
 
 const DOT = { active: "bg-emerald-500", failing: "bg-amber-500", disabled: "bg-zinc-300" } as const;
 
-function Notice({ result }: { result: WebhookResult }) {
+function Notice({ result, className }: { result: WebhookResult; className?: string }) {
   if (!result.error && !result.message) return null;
   return (
-    <div
-      role={result.error ? "alert" : "status"}
-      className={`rounded-xl border px-3.5 py-2.5 text-sm ${result.error ? "border-red-200 bg-red-50 text-red-800" : "border-emerald-200 bg-emerald-50 text-emerald-900"}`}
-    >
+    <Message tone={result.error ? "error" : "success"} role={result.error ? "alert" : "status"} className={className}>
       <p>{result.error ?? result.message}</p>
       {result.secret && (
         <div className="mt-2 flex items-center gap-2">
-          <code className="min-w-0 flex-1 break-all rounded-lg bg-white px-2.5 py-2 font-mono text-xs text-ink">{result.secret}</code>
+          <code className="min-w-0 flex-1 break-all rounded-lg border border-line bg-paper px-2.5 py-2 font-mono text-xs text-ink">{result.secret}</code>
           <CopyButton value={result.secret} label="Copy secret" />
         </div>
       )}
-    </div>
+    </Message>
   );
 }
 
@@ -39,7 +37,7 @@ export function WebhooksCard({ endpoints }: { endpoints: EndpointView[] }) {
   const shown = other.error || other.message ? other : added;
 
   return (
-    <div className="space-y-4 rounded-2xl border border-line bg-white p-4 sm:p-5">
+    <div className="card card-compact space-y-4">
       {endpoints.length > 0 && (
         <ul className="divide-y divide-line">
           {endpoints.map((e) => (
@@ -72,26 +70,28 @@ export function WebhooksCard({ endpoints }: { endpoints: EndpointView[] }) {
           ))}
         </ul>
       )}
-      {endpoints.length < 3 && (
-        <form action={add} onSubmit={() => setOther({})} className="flex flex-wrap items-end gap-3">
-          <div className="min-w-0 flex-1 basis-64">
-            <label htmlFor="webhook-url" className="label">Endpoint URL</label>
-            <input
-              id="webhook-url"
-              name="url"
-              type="url"
-              required
-              maxLength={500}
-              autoComplete="off"
-              spellCheck={false}
-              placeholder="https://example.com/hooks/buymeatokens"
-              className="field font-mono"
-            />
-          </div>
-          <SubmitButton pendingText="Checking…">Add endpoint</SubmitButton>
-        </form>
-      )}
-      <Notice result={shown} />
+      <div>
+        {endpoints.length < 3 && (
+          <form action={add} onSubmit={() => setOther({})} className="flex flex-wrap items-end gap-3">
+            <div className="min-w-0 flex-1 basis-64">
+              <label htmlFor="webhook-url" className="label">Endpoint URL</label>
+              <input
+                id="webhook-url"
+                name="url"
+                type="url"
+                required
+                maxLength={500}
+                autoComplete="off"
+                spellCheck={false}
+                placeholder="https://example.com/hooks/buymeatokens"
+                className="field font-mono"
+              />
+            </div>
+            <SubmitButton pendingText="Checking…">Add endpoint</SubmitButton>
+          </form>
+        )}
+        <Notice result={shown} className="mt-2" />
+      </div>
     </div>
   );
 }

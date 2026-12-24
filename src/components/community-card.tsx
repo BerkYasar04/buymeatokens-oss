@@ -40,7 +40,7 @@ export function CommunityCard({
         <p className="mt-2 max-w-2xl leading-relaxed text-white/65">{text}</p>
       </div>
       {primary && (
-        <div className="flex shrink-0 flex-col items-center gap-3 self-start md:self-center">
+        <div className="flex shrink-0 flex-col items-center gap-3 self-center">
           <a
             href={primary.href}
             {...external(primary.href)}

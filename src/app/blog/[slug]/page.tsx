@@ -6,7 +6,8 @@ import { ArrowUpRight } from "@/components/icons";
 import { SiteFooter } from "@/components/site-footer";
 import { SignedInSwitch } from "@/components/signed-in-switch";
 import { SiteHeader } from "@/components/site-header";
-import { categoryOf, formatPostDate, getAllPosts, getPost, relatedPosts } from "@/lib/blog";
+import { categoryOf, formatPostDate, relatedPosts } from "@/lib/blog";
+import { getPublishedPost, getPublishedPosts } from "@/lib/blog-store";
 import { appUrl } from "@/lib/config";
 import { faqJsonLd, jsonLdScript } from "@/lib/seo";
 
@@ -15,15 +16,10 @@ const WHITE_BUTTON =
 
 type Props = { params: Promise<{ slug: string }> };
 
-// Every post is prerendered; an unknown slug is a 404 without touching the file system at request time.
-export const dynamicParams = false;
-
-export function generateStaticParams() {
-  return getAllPosts().map((post) => ({ slug: post.slug }));
-}
+export const dynamic = "force-dynamic";
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
-  const post = getPost((await params).slug);
+  const post = await getPublishedPost((await params).slug);
   if (!post) return { title: "Not found" };
   const url = `/blog/${post.slug}`;
   return {
@@ -47,10 +43,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 export default async function BlogPostPage({ params }: Props) {
-  const post = getPost((await params).slug);
+  const post = await getPublishedPost((await params).slug);
   if (!post) notFound();
   const category = categoryOf(post);
-  const related = relatedPosts(post);
+  const related = relatedPosts(post, await getPublishedPosts());
   const base = appUrl();
   const url = `${base}/blog/${post.slug}`;
 

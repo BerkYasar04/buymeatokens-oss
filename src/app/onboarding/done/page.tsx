@@ -2,15 +2,17 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import type { CSSProperties } from "react";
-import { Glyph } from "@/components/glyph";
+import { Glyph, SolidGlyph } from "@/components/glyph";
 import { TokenTile } from "@/components/icons";
 import { BadgeBuilder } from "@/components/badge-builder";
 import { LinkField } from "@/components/copy-field";
 import { ShareButtons } from "@/components/share-buttons";
 import { appUrl } from "@/lib/config";
-import { SETUP_STEPS, filledSteps, resumePath, setupProgress, stepPath } from "@/lib/setup";
+import { githubRepo } from "@/lib/profile";
+import { readmeBadgeNotice } from "@/lib/readme-badge";
+import { SETUP_STEPS, resumePath, setupProgress } from "@/lib/setup";
 import { requireCreator } from "@/lib/session";
-import { hasPaymentMethod } from "@/lib/users";
+import { hasLivePaymentMethod, hasPaymentMethod } from "@/lib/users";
 import { StepBody } from "../step-head";
 
 export const metadata: Metadata = { title: "Your page is ready", robots: { index: false, follow: false } };
@@ -24,17 +26,47 @@ const BURST = [
   { jx: "96px", jy: "-64px", rot: "-12deg", delay: 310 },
 ];
 
-export default async function SetupDonePage() {
+type Props = { searchParams: Promise<Record<string, string | string[] | undefined>> };
+
+export default async function SetupDonePage({ searchParams }: Props) {
   const user = await requireCreator();
   if (setupProgress(user) < SETUP_STEPS.length) redirect(resumePath(user));
 
   const base = appUrl();
   const host = new URL(base).host;
   const pageUrl = `${base}/${user.username}`;
-  const canBePaid = hasPaymentMethod(user);
-  const filled = filledSteps(user);
-  // Payments has its own button below when it's missing.
-  const skipped = SETUP_STEPS.filter((s) => s.slug !== "name" && s.slug !== "payments" && !filled[s.slug]);
+
+  if (!hasLivePaymentMethod(user)) {
+    return (
+      <StepBody>
+        <div className="flex flex-col items-center text-center">
+          <span className="setup-pop grid size-12 place-items-center rounded-[14px] bg-lilac text-ink">
+            <SolidGlyph name="info" className="size-6" />
+          </span>
+          <h1 className="mt-6 font-display text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] sm:text-[32px]">
+            Your page is a preview.
+          </h1>
+          <p className="mt-2 max-w-md text-sm leading-relaxed text-muted sm:text-[15px]">
+            {hasPaymentMethod(user)
+              ? "Payments are in test mode, so no real money comes in yet."
+              : "Connect a payment method to start receiving support."}
+          </p>
+        </div>
+        <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
+          <Link href={`/${user.username}`} className="btn-line h-12 py-0">
+            Preview page
+          </Link>
+          <Link href="/dashboard/stripe" className="btn-dark">
+            Set up payments
+          </Link>
+        </div>
+      </StepBody>
+    );
+  }
+
+  const repo = githubRepo(user.projectUrl);
+  // Back from "Add to README": how it went.
+  const notice = readmeBadgeNotice(await searchParams, repo);
 
   return (
     <StepBody>
@@ -55,12 +87,10 @@ export default async function SetupDonePage() {
           </span>
         </div>
         <h1 className="mt-6 font-display text-[28px] font-semibold leading-[1.1] tracking-[-0.04em] sm:text-[32px]">
-          Your page is <span className="text-iris">{canBePaid ? "live." : "ready."}</span>
+          Your page is <span className="text-iris">live.</span>
         </h1>
         <p className="mt-2 max-w-md text-sm leading-relaxed text-muted sm:text-[15px]">
-          {canBePaid
-            ? "Share your link and add a badge to your README."
-            : "Connect a payment method so supporters can buy you tokens."}
+          Share your link and add a badge to your README.
         </p>
       </div>
 
@@ -73,49 +103,26 @@ export default async function SetupDonePage() {
         <ShareButtons url={pageUrl} className="mt-2.5" />
       </div>
 
-      <div className="mt-6">
+      <div id="readme-badge" className="mt-6 scroll-mt-24">
         <p className="label">README badge</p>
         <BadgeBuilder
           username={user.username!}
-          pageUrl={pageUrl}
           base={base}
           hasGoal={user.goalUnits !== null && user.goalStartedAt !== null}
+          repo={repo}
+          back="/onboarding/done"
+          notice={notice}
         />
       </div>
 
-      {skipped.length > 0 && (
-        <div className="mt-6 flex flex-wrap items-center gap-2">
-          <span className="mr-1 text-xs text-muted">Skipped for now:</span>
-          {skipped.map((s) => (
-            <Link
-              key={s.slug}
-              href={stepPath(s.slug)}
-              className="inline-flex items-center gap-1 rounded-full border border-line bg-white py-1 pl-1.5 pr-2.5 text-xs font-semibold text-ink transition hover:border-ink/30"
-            >
-              <span className="grid size-4 place-items-center rounded-full bg-paper">
-                <Glyph name="plus" strokeWidth={3} className="size-2.5" />
-              </span>
-              {s.label}
-            </Link>
-          ))}
-        </div>
-      )}
-
       <div className="mt-8 flex flex-col-reverse gap-3 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-        <Link href="/dashboard" className="btn-line h-12 py-0">
-          Go to dashboard
+        <Link href="/dashboard/settings" className="btn-line h-12 py-0">
+          Customize page
         </Link>
-        {canBePaid ? (
-          <Link href={`/${user.username}`} className="btn-dark group">
-            Open my page
-            <Glyph name="arrow-up-right" strokeWidth={2} className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
-          </Link>
-        ) : (
-          <Link href={stepPath("payments")} className="btn-dark group">
-            Connect payments
-            <Glyph name="arrow-right" strokeWidth={2} className="size-4 transition-transform duration-300 group-hover:translate-x-0.5" />
-          </Link>
-        )}
+        <Link href={`/${user.username}`} className="btn-dark group">
+          Open page
+          <Glyph name="arrow-up-right" strokeWidth={2} className="size-4 transition-transform duration-300 group-hover:-translate-y-0.5 group-hover:translate-x-0.5" />
+        </Link>
       </div>
     </StepBody>
   );

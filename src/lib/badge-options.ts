@@ -3,7 +3,7 @@
 export const BADGE_STYLES = ["button", "flat", "pill", "goal", "supporters"] as const;
 export type BadgeStyle = (typeof BADGE_STYLES)[number];
 
-export const BADGE_THEMES = ["dark", "light", "iris", "lilac"] as const;
+export const BADGE_THEMES = ["dark", "light", "iris", "lilac", "paper", "slate", "mist"] as const;
 export type BadgeTheme = (typeof BADGE_THEMES)[number];
 
 export function parseBadgeStyle(value: string | null): BadgeStyle {
@@ -21,6 +21,11 @@ export function badgeQuery(style: BadgeStyle, theme: BadgeTheme): string {
   if (theme !== "dark") params.set("theme", theme);
   const query = params.toString();
   return query ? `?${query}` : "";
+}
+
+/** The badge's Markdown, as the builder copies it and "Add to README" commits it. ?ref=badge credits its visits. */
+export function badgeMarkdown({ base, username, style, theme }: { base: string; username: string; style: BadgeStyle; theme: BadgeTheme }): string {
+  return `[![Buy me AI tokens](${base}/api/badge/${username}${badgeQuery(style, theme)})](${base}/${username}?ref=badge)`;
 }
 
 /** The README supporter wall (src/lib/wall.ts) comes in two colours; README snippets can pick one per GitHub theme. */

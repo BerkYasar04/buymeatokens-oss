@@ -8,6 +8,7 @@ import { attachSession, createPendingDonation, markStatus } from "@/lib/donation
 import { formatTokens, formatUsd } from "@/lib/format";
 import { reportError } from "@/lib/ops";
 import { paypalCheckoutUrl } from "@/lib/paypal";
+import { MAX_SUPPORT_UNITS, TOKEN_PRICE_CENTS, supportCents } from "@/lib/pricing";
 import { createDonationCheckout } from "@/lib/stripe";
 import { isTxHash } from "@/lib/usdc";
 import { attemptUsdcPayment, openUsdcPayment, type UsdcAttempt } from "@/lib/usdc-payments";
@@ -15,7 +16,6 @@ import { getUserByUsername } from "@/lib/users";
 import { clampInt } from "@/lib/validation";
 import { classifyVisit, encodeSource } from "@/lib/visit-source";
 
-const MAX_UNITS = 100;
 
 export type UsdcResult = { ok: boolean; message: string };
 
@@ -27,7 +27,7 @@ function visitSource(ref: unknown, referrer: unknown): string {
 /** Sends the supporter to PayPal to pay the creator directly. The IPN route confirms the payment. */
 export async function startPaypal(formData: FormData) {
   const username = String(formData.get("username") ?? "").toLowerCase();
-  const units = clampInt(formData.get("units"), 1, MAX_UNITS, 1);
+  const units = clampInt(formData.get("units"), 1, MAX_SUPPORT_UNITS, 1);
   const supporterName = String(formData.get("name") ?? "").trim().slice(0, 60);
   const message = String(formData.get("message") ?? "").trim().slice(0, 280);
 
@@ -35,7 +35,7 @@ export async function startPaypal(formData: FormData) {
   if (!creator?.username) redirect("/");
   if (!creator.paypalEmail) redirect(`/${creator.username}?error=setup`);
 
-  const amountCents = creator.unitPriceCents * units;
+  const amountCents = supportCents(units);
   const donationId = await createPendingDonation({
     creatorId: creator.id,
     stripeMode: "live",
@@ -90,7 +90,7 @@ export async function confirmUsdcPayment(input: {
   // Right after sending, the transaction can take a few seconds to show up.
   let result: UsdcAttempt = { state: "unreachable" };
   for (let attempt = 0; attempt < 8; attempt++) {
-    result = await attemptUsdcPayment(payment, creator);
+    result = await attemptUsdcPayment(payment);
     // "busy": another request is checking this very transaction; wait for its verdict.
     if (result.state !== "pending" && result.state !== "unreachable" && result.state !== "busy") break;
     await new Promise((r) => setTimeout(r, 2000));
@@ -123,7 +123,7 @@ export async function confirmUsdcPayment(input: {
 
 export async function startCheckout(formData: FormData) {
   const username = String(formData.get("username") ?? "").toLowerCase();
-  const units = clampInt(formData.get("units"), 1, MAX_UNITS, 1);
+  const units = clampInt(formData.get("units"), 1, MAX_SUPPORT_UNITS, 1);
   const supporterName = String(formData.get("name") ?? "").trim().slice(0, 60);
   const message = String(formData.get("message") ?? "").trim().slice(0, 280);
 
@@ -136,7 +136,7 @@ export async function startCheckout(formData: FormData) {
     creatorId: creator.id,
     stripeMode: creator.stripeMode,
     units,
-    amountCents: creator.unitPriceCents * units,
+    amountCents: supportCents(units),
     supporterName,
     message,
     visitSource: visitSource(formData.get("visit_ref"), formData.get("visit_referrer")),
@@ -148,7 +148,7 @@ export async function startCheckout(formData: FormData) {
       donationId,
       creatorUsername: creator.username,
       creatorName: creator.displayName || creator.username,
-      unitPriceCents: creator.unitPriceCents,
+      unitPriceCents: TOKEN_PRICE_CENTS,
       units,
       appUrl: appUrl(),
     });

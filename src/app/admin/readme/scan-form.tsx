@@ -16,10 +16,12 @@ export function ReadmeScanForm({ repo }: { repo?: string }) {
           <p id="repositories-help" className="mt-2 text-sm text-muted">Add up to 100 public repository URLs, separated by newlines or commas. Leave empty to check the next batch.</p>
         </div>
       )}
-      <button disabled={pending} className="btn-line h-11 px-4 py-0 text-sm disabled:opacity-50">
-        {pending ? "Checking…" : repo ? "Recheck" : "Queue and check"}
-      </button>
-      <FormMessage state={state} />
+      <div>
+        <button disabled={pending} className="btn-line h-11 px-4 py-0 text-sm disabled:opacity-50">
+          {pending ? "Checking…" : repo ? "Recheck" : "Queue and check"}
+        </button>
+        <FormMessage state={state} className="mt-2" />
+      </div>
     </form>
   );
 }

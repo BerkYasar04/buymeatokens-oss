@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { Preloader } from "../src/components/preloader";
 import { INTRO_KEY, INTRO_SCRIPT, introAlreadyPlayed, markIntroPlayed } from "../src/lib/intro";
 
-// The intro plays once per tab: a reload, a full page load or a client-side navigation never replays it.
+// The intro plays on the first visit only: a reload, a new tab, a full page load or a client-side navigation never replays it.
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -11,7 +11,7 @@ afterEach(() => vi.unstubAllGlobals());
 function runHeadScript(storage: Pick<Storage, "getItem">): string[] {
   const classes = new Set<string>();
   const document = { documentElement: { classList: { add: (...names: string[]) => names.forEach((n) => classes.add(n)) } } };
-  new Function("document", "sessionStorage", INTRO_SCRIPT)(document, storage);
+  new Function("document", "localStorage", INTRO_SCRIPT)(document, storage);
   return [...classes];
 }
 
@@ -35,11 +35,11 @@ describe("Preloader", () => {
 });
 
 describe("the <head> script", () => {
-  it("hides the intro and lets the hero start when it already played in this tab", () => {
+  it("hides the intro and lets the hero start when it already played on an earlier visit", () => {
     expect(runHeadScript(memoryStorage({ [INTRO_KEY]: "1" }))).toEqual(["bmt-intro-seen", "bmt-ready"]);
   });
 
-  it("does nothing in a new tab", () => {
+  it("does nothing on a first visit", () => {
     expect(runHeadScript(memoryStorage())).toEqual([]);
   });
 
@@ -54,7 +54,7 @@ describe("the flag", () => {
   it("is set when the intro has played and read back on the next load", () => {
     const storage = memoryStorage();
     vi.stubGlobal("document", html());
-    vi.stubGlobal("sessionStorage", storage);
+    vi.stubGlobal("localStorage", storage);
     expect(introAlreadyPlayed()).toBe(false);
     markIntroPlayed();
     expect(introAlreadyPlayed()).toBe(true);
@@ -62,13 +62,13 @@ describe("the flag", () => {
 
   it("counts an intro that played earlier in this document", () => {
     vi.stubGlobal("document", html(["bmt-ready"]));
-    vi.stubGlobal("sessionStorage", memoryStorage());
+    vi.stubGlobal("localStorage", memoryStorage());
     expect(introAlreadyPlayed()).toBe(true);
   });
 
   it("survives blocked storage", () => {
     vi.stubGlobal("document", html());
-    vi.stubGlobal("sessionStorage", blockedStorage);
+    vi.stubGlobal("localStorage", blockedStorage);
     expect(() => markIntroPlayed()).not.toThrow();
     expect(introAlreadyPlayed()).toBe(false);
   });

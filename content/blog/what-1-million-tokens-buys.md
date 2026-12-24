@@ -7,7 +7,7 @@ category: token-basics
 keywords: 1 million tokens, how much is 1 million tokens, million tokens cost, tokens to words, how many tokens per word
 ---
 
-"Per million tokens" is how every AI provider prices its models, and it's how [buymeatokens](/) measures support: a supporter buys a creator a bundle of 1M AI tokens. But what is a million tokens in practice? Is it a lot? It depends completely on how you use it.
+"Per million tokens" is how every AI provider prices its models, and it's how [buymeatokens](/) measures support: 1M AI tokens for every dollar a supporter sends. But what is a million tokens in practice? Is it a lot? It depends completely on how you use it.
 
 ## The raw conversion
 
@@ -70,7 +70,7 @@ Cheap models make this even more dramatic: at $0.10 per million input tokens, cl
 
 Developers who build with AI often spend real money on it every month: API keys, agent subscriptions, overages. A token bundle makes that recurring cost concrete. It tells a maintainer's users what their support helps pay for.
 
-On buymeatokens, each creator sets a price per 1M-token bundle (the default is $5) and supporters choose 1M, 3M or 5M. The money goes straight to the creator's own Stripe, PayPal or USDC wallet, with no platform cut, and the creator spends it on whatever tools they use. We don't sell provider credits; tokens are the unit of thanks.
+On buymeatokens, every page uses the same rate, 1M AI tokens = $1, and supporters choose 5M, 10M or 25M or any amount. The money goes straight to the creator's own Stripe, PayPal or USDC wallet, with no platform cut, and the creator spends it on whatever tools they use. We don't sell provider credits; tokens are the unit of thanks.
 
 From the math above, a $5 bundle on a mid-tier model can cover a meaningful amount of real work, and on a small model a great deal more. That's a nice thing to be able to tell your users.
 

@@ -111,12 +111,12 @@ afterEach(() => vi.restoreAllMocks());
 afterAll(async () => mocks.db.close());
 
 describe("new creator registration", () => {
-  it("can't create the page without both boxes ticked", async () => {
+  it("can't create the page without accepting both documents", async () => {
     await signup();
-    const variants: Record<string, string>[] = [{}, { acceptTerms: "on" }, { confirmAge: "on" }];
+    const variants: Record<string, string>[] = [{}, { acceptTerms: "on" }, { acceptPrivacy: "on", confirmAge: "on" }, { confirmAge: "on" }];
     for (const boxes of variants) {
       expect(await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", ...boxes })))).toEqual({
-        state: { error: "Please tick both boxes to continue." },
+        state: { error: "Please read and accept both documents to continue." },
       });
     }
     expect((await getUserById("maker"))?.username).toBeNull();
@@ -125,8 +125,8 @@ describe("new creator registration", () => {
   it("stores the acceptance time, version and age confirmation with the page, and no IP address", async () => {
     await signup();
     expect(
-      await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", acceptTerms: "on", confirmAge: "on" }))),
-    ).toEqual({ redirect: "/onboarding/payments" });
+      await run(() => claimUsernameAction({}, form({ username: "maker", displayName: "Maker", acceptTerms: "on", acceptPrivacy: "on", confirmAge: "on" }))),
+    ).toEqual({ redirect: "/onboarding/project" });
 
     const { rows } = await mocks.db.query<{ terms_accepted_at: string; terms_version: string; age_confirmed_at: string; at: string }>(
       `SELECT terms_accepted_at, terms_version, age_confirmed_at,
@@ -145,6 +145,24 @@ describe("new creator registration", () => {
     );
     expect(columns.rows.map((c) => c.column_name).filter((c) => /(^|_)ip(_|$)|address_ip|remote_addr/i.test(c))).toEqual([]);
     expect(hasCurrentConsent((await getUserById("maker"))!)).toBe(true);
+  });
+
+  it("refuses claims without separate Privacy Policy acceptance, even with terms and age confirmed", async () => {
+    await signup();
+    for (const acceptPrivacy of [undefined, "", "false"]) {
+      expect(await claimUsernameAction({}, form({ username: "maker", displayName: "Maker", acceptTerms: "on", confirmAge: "on", ...(acceptPrivacy === undefined ? {} : { acceptPrivacy }) }))).toEqual({
+        error: "Please read and accept both documents to continue.",
+      });
+    }
+    expect((await getUserById("maker"))?.username).toBeNull();
+  });
+
+  it("still requires age confirmation after both documents are accepted", async () => {
+    await signup();
+    expect(await claimUsernameAction({}, form({ username: "maker", displayName: "Maker", acceptTerms: "on", acceptPrivacy: "on" }))).toEqual({
+      error: "Please confirm that you are at least 18 years old.",
+    });
+    expect((await getUserById("maker"))?.username).toBeNull();
   });
 });
 

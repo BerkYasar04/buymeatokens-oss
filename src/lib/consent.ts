@@ -10,6 +10,9 @@ import type { Consent, User } from "./users";
 /** Form field names of the two checkboxes. */
 export const CONSENT_FIELDS = { terms: "acceptTerms", age: "confirmAge" } as const;
 
+/** New page claims review the Privacy Policy separately; existing creators retain the combined consent form. */
+export const PRIVACY_CONSENT_FIELD = "acceptPrivacy";
+
 type ConsentState = Pick<User, "termsAcceptedAt" | "termsVersion" | "ageConfirmedAt">;
 
 /** The stored acceptance covers the current Terms version and the age confirmation. */

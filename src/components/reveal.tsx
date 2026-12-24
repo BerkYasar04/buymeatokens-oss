@@ -72,6 +72,7 @@ export function RevealLines({
   lines,
   className = "",
   as = "h2",
+  label,
   delay = 0,
   stagger = 110,
   afterLoad = false,
@@ -79,6 +80,8 @@ export function RevealLines({
   lines: ReactNode[];
   className?: string;
   as?: "h1" | "h2";
+  /** The heading's accessible name, for when its lines hold a control that must not become part of it. */
+  label?: string;
   delay?: number;
   stagger?: number;
   afterLoad?: boolean;
@@ -89,7 +92,7 @@ export function RevealLines({
       <span style={delayStyle(delay + i * stagger)}>{line}</span>
     </span>
   ));
-  const props = { "data-reveal-lines": "", "data-in": shown ? "" : undefined, className };
+  const props = { "data-reveal-lines": "", "data-in": shown ? "" : undefined, "aria-label": label, className };
   return as === "h1" ? (
     <h1 ref={ref as RefObject<HTMLHeadingElement>} {...props}>
       {content}

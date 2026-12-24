@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useActionState, useEffect, useState, type ReactNode } from "react";
+import { useFreshAnswer } from "@/components/use-fresh-answer";
 import { acceptTermsAction } from "@/app/actions/consent";
 import { logout } from "@/app/actions/auth";
 import { legalCopy } from "@/lib/legal/copy";
@@ -35,6 +36,7 @@ export function ConsentGate({ required, className, children }: { required: boole
 function ConsentDialog() {
   const copy = legalCopy().consentDialog;
   const [state, action] = useActionState<ActionState, FormData>(acceptTermsAction, {});
+  const { answer, onInput } = useFreshAnswer(state);
   const [ready, setReady] = useState(false);
 
   // The page behind doesn't scroll while the dialog is open.
@@ -64,9 +66,11 @@ function ConsentDialog() {
         <p id="consent-body" className="mt-2 text-sm leading-relaxed text-muted">
           {copy.body}
         </p>
-        <form action={action} className="mt-6 space-y-4">
-          <ConsentFields onChange={setReady} autoFocus />
-          <FormMessage state={state} />
+        <form action={action} onInput={onInput} className="mt-6 space-y-4">
+          <div>
+            <ConsentFields onChange={setReady} autoFocus />
+            <FormMessage state={answer} className="mt-2" />
+          </div>
           <SubmitButton disabled={!ready} pendingText={copy.pending} className="btn-dark w-full">
             {copy.submit}
           </SubmitButton>

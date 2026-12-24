@@ -1,0 +1,57 @@
+{
+  "engine": "Installed Chrome, headless",
+  "fixture": "Actual claim components with synthetic creator data and canonical legal documents; availability requests blocked. Server actions verified separately by Vitest/PGlite.",
+  "layouts": [
+    {
+      "width": 320,
+      "scrollWidth": 320
+    },
+    {
+      "width": 360,
+      "scrollWidth": 360
+    },
+    {
+      "width": 390,
+      "scrollWidth": 390
+    },
+    {
+      "width": 430,
+      "scrollWidth": 430
+    },
+    {
+      "width": 768,
+      "scrollWidth": 768
+    },
+    {
+      "width": 1440,
+      "scrollWidth": 1440
+    }
+  ],
+  "interactions": [
+    "320/360/390/430/768/1440px: empty default, selectable suggestions, no early-access copy, no page/modal horizontal overflow, initially locked document, Escape closes without accepting and restores focus.",
+    "Privacy first: partial scroll stays locked; close does not consent; reopening resets scroll/lock; focus remains in the native modal; keyboard Control+End unlocks acceptance; one document plus age still cannot submit.",
+    "After scrolling and accepting both documents, terms/privacy/age fields are submitted together and Claim enables. Unchecking age or clearing the link disables it; selecting a suggestion restores it.",
+    "A short document that fits unlocks immediately, avoiding an impossible scroll requirement.",
+    "Existing claim remains locked and Continue is available without registration consent prompts."
+  ],
+  "errors": [],
+  "copyReview": {
+    "widths": [
+      {
+        "width": 1440,
+        "helperCopyRemoved": true,
+        "suggestionsRetained": true,
+        "acknowledgementBelowAge": true,
+        "availabilityMessagesWorking": true
+      },
+      {
+        "width": 390,
+        "helperCopyRemoved": true,
+        "suggestionsRetained": true,
+        "acknowledgementBelowAge": true,
+        "availabilityMessagesWorking": true
+      }
+    ],
+    "errors": []
+  }
+}

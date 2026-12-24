@@ -85,13 +85,23 @@ export function normalizeTag(raw: unknown): string | null {
   return TAG_RE.test(tag) ? tag : null;
 }
 
-/** The referring page's host without "www.", or null for anything that isn't an http(s) URL. */
+/** A bare hostname (or bracketed IPv6 literal) as the browser sends it: no scheme, path, query or fragment. */
+const BARE_HOST_RE = /^(?:[a-z0-9.-]+|\[[0-9a-f:.]+\])$/i;
+
+/**
+ * The referring site's host without "www.", or null. The browser sends only the host; a full http(s) URL from an
+ * older cached client is reduced to its host here, so paths and queries are never needed or kept.
+ */
 export function referrerHost(raw: unknown): string | null {
   if (typeof raw !== "string" || !raw || raw.length > 2048) return null;
   try {
-    const url = new URL(raw);
-    if (url.protocol !== "https:" && url.protocol !== "http:") return null;
-    const host = url.hostname.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
+    let host = raw;
+    if (!BARE_HOST_RE.test(raw)) {
+      const url = new URL(raw);
+      if (url.protocol !== "https:" && url.protocol !== "http:") return null;
+      host = url.hostname;
+    }
+    host = host.toLowerCase().replace(/^www\./, "").replace(/\.$/, "");
     return host && host.length <= 100 ? host : null;
   } catch {
     return null;

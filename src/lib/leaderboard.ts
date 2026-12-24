@@ -67,7 +67,7 @@ export async function topCreators(period: Period, now = Date.now()): Promise<Lea
 }
 
 /** A creator shown when there is no support to rank: only what their public page already shows. */
-export type DiscoverEntry = { username: string; displayName: string; avatarUrl: string | null };
+export type DiscoverEntry = { username: string; displayName: string; avatarUrl: string | null; projectName: string };
 export const DISCOVER_SIZE = 8;
 
 /**
@@ -78,7 +78,7 @@ export const DISCOVER_SIZE = 8;
  */
 export async function discoverCreators(limit = DISCOVER_SIZE): Promise<DiscoverEntry[]> {
   const rs = await query(
-    `SELECT username, display_name, avatar_url FROM users
+    `SELECT username, display_name, avatar_url, project_name FROM users
      WHERE ${indexableSql()} AND stripe_mode IS DISTINCT FROM 'test'
      ORDER BY leaderboard_opt_in DESC, random()
      LIMIT ?::int`,
@@ -88,5 +88,6 @@ export async function discoverCreators(limit = DISCOVER_SIZE): Promise<DiscoverE
     username: String(r.username),
     displayName: str(r.display_name) ?? "",
     avatarUrl: str(r.avatar_url),
+    projectName: str(r.project_name)?.trim() ?? "",
   }));
 }

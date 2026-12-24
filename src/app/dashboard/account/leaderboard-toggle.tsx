@@ -1,6 +1,7 @@
 "use client";
 
 import { useOptimistic, useState, useTransition } from "react";
+import { Message } from "@/components/form-message";
 import { setLeaderboardAction } from "./actions";
 
 /** The switch for "Show my project on the leaderboard". Saves at once, like the email switch. */
@@ -9,7 +10,8 @@ export function LeaderboardToggle({ on }: { on: boolean }) {
   const [pending, start] = useTransition();
   const [failed, setFailed] = useState(false);
   return (
-    <div className="flex shrink-0 flex-col items-end gap-1">
+    // The switch sits at the end of its row; a failure wraps under the whole row (the row is flex-wrap).
+    <>
       <button
         type="button"
         role="switch"
@@ -24,7 +26,7 @@ export function LeaderboardToggle({ on }: { on: boolean }) {
             if (!result.ok) setFailed(true);
           })
         }
-        className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris disabled:cursor-wait ${
+        className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors duration-200 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-iris disabled:cursor-wait ${
           shown ? "bg-iris" : "bg-line"
         }`}
       >
@@ -35,7 +37,7 @@ export function LeaderboardToggle({ on }: { on: boolean }) {
           }`}
         />
       </button>
-      {failed && <p role="alert" className="text-xs text-red-600">Not saved. Try again.</p>}
-    </div>
+      {failed && <Message role="alert" className="basis-full">Not saved. Try again.</Message>}
+    </>
   );
 }

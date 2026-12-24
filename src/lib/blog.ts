@@ -1,9 +1,7 @@
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 
-// Blog posts are Markdown files in content/blog, written by the buymeatokens team (never by users).
-// The file name is the URL: content/blog/what-is-a-token.md -> /blog/what-is-a-token.
-// Every page is prerendered at build time, so nothing here runs on a request.
+// The bundled Markdown preserves the original articles for the one-time database import.
 
 export const BLOG_DIR = join(process.cwd(), "content", "blog");
 
@@ -43,8 +41,16 @@ export type Post = {
   faqs: Faq[];
 };
 
-const SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+export const BLOG_SLUG_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+export type PostContent = Omit<Post, "words" | "readingMinutes" | "headings" | "faqs">;
+
+function isPostDate(value: string): boolean {
+  if (!DATE_RE.test(value) || value.startsWith("0000")) return false;
+  const date = new Date(`${value}T00:00:00.000Z`);
+  return Number.isFinite(date.valueOf()) && date.toISOString().slice(0, 10) === value;
+}
 
 /** Heading anchors. The Markdown renderer and the table of contents both use this, so they always match. */
 export function slugify(text: string): string {
@@ -133,19 +139,18 @@ function extractHeadings(markdown: string): Heading[] {
 }
 
 export function parsePost(slug: string, source: string): Post {
-  if (!SLUG_RE.test(slug)) throw new Error(`Bad blog slug: ${slug}`);
+  if (!BLOG_SLUG_RE.test(slug)) throw new Error(`Bad blog slug: ${slug}`);
   const { data, body } = parseFrontmatter(source);
   const required = ["title", "description", "date", "category"] as const;
   for (const key of required) {
     if (!data[key]) throw new Error(`${slug}: frontmatter "${key}" is required`);
   }
-  if (!DATE_RE.test(data.date) || (data.updated && !DATE_RE.test(data.updated))) {
-    throw new Error(`${slug}: dates must be YYYY-MM-DD`);
+  if (!isPostDate(data.date) || (data.updated && (!isPostDate(data.updated) || data.updated < data.date))) {
+    throw new Error(`${slug}: use valid YYYY-MM-DD dates and an update date on or after publication`);
   }
   const category = CATEGORIES.find((c) => c.slug === data.category);
   if (!category) throw new Error(`${slug}: unknown category "${data.category}"`);
-  const words = countWords(body);
-  return {
+  return withPostMetrics({
     slug,
     title: data.title,
     description: data.description,
@@ -157,30 +162,32 @@ export function parsePost(slug: string, source: string): Post {
     featured: data.featured === "true",
     draft: data.draft === "true",
     body,
+  });
+}
+
+export function withPostMetrics(content: PostContent): Post {
+  const words = countWords(content.body);
+  return {
+    ...content,
     words,
     readingMinutes: Math.max(1, Math.round(words / 230)),
-    headings: extractHeadings(body),
-    faqs: extractFaqs(body),
+    headings: extractHeadings(content.body),
+    faqs: extractFaqs(content.body),
   };
 }
 
-let cache: Post[] | null = null;
-
-/** Every post, newest first. Posts dated in the future or marked `draft: true` are left out. */
-export function getAllPosts(): Post[] {
-  if (cache && process.env.NODE_ENV === "production") return cache;
-  const today = new Date().toISOString().slice(0, 10);
-  const posts = readdirSync(BLOG_DIR)
+export function readBundledPosts(): Post[] {
+  return readdirSync(BLOG_DIR)
     .filter((file) => file.endsWith(".md"))
-    .map((file) => parsePost(file.slice(0, -3), readFileSync(join(BLOG_DIR, file), "utf8")))
-    .filter((post) => !post.draft && post.date <= today)
-    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title));
-  cache = posts;
-  return posts;
+    .map((file) => parsePost(file.slice(0, -3), readFileSync(join(BLOG_DIR, file), "utf8")));
 }
 
-export function getPost(slug: string): Post | undefined {
-  return getAllPosts().find((post) => post.slug === slug);
+/** Public entries from the bundled source, used by the content tests and the offline home build. */
+export function getBundledPublishedPosts(): Post[] {
+  const today = new Date().toISOString().slice(0, 10);
+  return readBundledPosts()
+    .filter((post) => !post.draft && post.date <= today)
+    .sort((a, b) => b.date.localeCompare(a.date) || Number(b.featured) - Number(a.featured) || a.title.localeCompare(b.title));
 }
 
 export function categoryOf(post: Pick<Post, "category">) {
@@ -188,8 +195,8 @@ export function categoryOf(post: Pick<Post, "category">) {
 }
 
 /** Same category first, then the rest, newest first. */
-export function relatedPosts(post: Post, limit = 3): Post[] {
-  const others = getAllPosts().filter((p) => p.slug !== post.slug);
+export function relatedPosts(post: Post, posts: Post[], limit = 3): Post[] {
+  const others = posts.filter((p) => p.slug !== post.slug);
   const linked = new Set([...post.body.matchAll(/\]\(\/blog\/([a-z0-9-]+)/g)].map((m) => m[1]));
   const score = (p: Post) => (p.category === post.category ? 2 : 0) + (linked.has(p.slug) ? 0 : 1);
   return [...others].sort((a, b) => score(b) - score(a)).slice(0, limit);

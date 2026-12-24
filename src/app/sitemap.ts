@@ -1,17 +1,17 @@
 import type { MetadataRoute } from "next";
-import { getAllPosts } from "@/lib/blog";
+import { getPublishedPosts } from "@/lib/blog-store";
 import { appUrl } from "@/lib/config";
 import { listIndexableCreators, PRODUCT_IMAGE } from "@/lib/seo";
 
-// Rebuilt hourly so new creator pages show up without a deploy.
-export const revalidate = 3600;
+export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = appUrl();
-  const posts = getAllPosts();
+  const [posts, creators] = await Promise.all([
+    getPublishedPosts().catch(() => []),
+    listIndexableCreators().catch(() => []),
+  ]);
   const newestPost = posts.reduce((latest, post) => (post.updated > latest ? post.updated : latest), "");
-  // A database hiccup must never take the whole sitemap down; the static part is still worth serving.
-  const creators = await listIndexableCreators().catch(() => []);
   return [
     { url: base, changeFrequency: "weekly", priority: 1, images: [`${base}${PRODUCT_IMAGE}`] },
     { url: `${base}/blog`, lastModified: newestPost || undefined, changeFrequency: "weekly", priority: 0.9 },

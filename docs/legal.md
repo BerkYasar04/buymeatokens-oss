@@ -19,9 +19,12 @@ yours to change.
 
 ## Consent
 
-- Claiming a page requires two unticked boxes: the Terms and Privacy Policy (with the tax note), and being 18 or
-  older. The claim stores `users.terms_accepted_at`, `terms_version` and `age_confirmed_at` (Unix ms, UTC). No IP
+- Claiming a page requires separate Terms and Privacy Policy acceptance in scrollable dialogs, plus an unticked
+  age confirmation. Each document's acceptance button unlocks at the end (or immediately if the text fits).
+  Closing a dialog does not accept it. The tax acknowledgement remains visible. The server requires both document
+  fields and age confirmation. The claim stores `users.terms_accepted_at`, `terms_version` and `age_confirmed_at` (Unix ms, UTC). No IP
   address is stored.
+- Existing creators renewing consent keep the combined Terms/Privacy and age checkboxes.
 - `TERMS_VERSION` in `config.ts` is the version creators accept. Creators whose stored version differs see a blocking
   dialog in the dashboard and setup, and actions that change their page are refused on the server until they accept.
   Pages are never unpublished for this. `/admin` shows how many creators haven't accepted yet.
@@ -43,6 +46,19 @@ recorded: Stripe and PayPal payments confirmed through the page and USDC transfe
   ([operator scripts](maintainers/releasing.md#operator-scripts)).
 - GitHub OAuth tokens are never stored. Contacts in the email provider (Mailjet or Resend) aren't removed
   automatically.
+
+## Profile photos and caches
+
+An uploaded photo lives in the database (`user_avatars`) and goes with the account. What we control: `/api/avatar/<id>`
+lets browsers keep it for a minute and the CDN for five, then they ask again (a `304` if it hasn't changed, a `404`
+after deletion), so a deleted or replaced photo can still be served from a cache for a few minutes. The image optimizer
+isn't allowed to fetch it (`images.localPatterns`). Pages that show it are revalidated on upload and deletion, or
+within five minutes after an operator-script deletion.
+
+What we don't control: copies someone has already downloaded, such as a saved file or screenshot, a search engine's
+image cache (the photo's address is in the page's structured data), an image proxy like GitHub's or an email client's
+if someone linked the photo there, and browser copies kept under the earlier year-long cache header. Deleting the
+account can't recall those.
 
 ## Secrets
 

@@ -5,6 +5,7 @@ const SECRET_PATTERNS: RegExp[] = [
   /\b(?:sk|rk|pk)_(?:live|test)_[A-Za-z0-9]+/g, // Stripe API keys (secret, restricted, publishable)
   /\bwhsec_[A-Za-z0-9]+/g, // webhook signing secrets
   /\bgh[pousr]_[A-Za-z0-9]{20,}/g, // GitHub tokens
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/g, // GitHub fine-grained personal access tokens
   // Discord webhook URLs (the token is the credential), with or without a scheme, an API version or percent-encoding.
   /(?:https?(?::\/\/|%3A%2F%2F))?(?:[a-z]+\.)?discord(?:app)?\.com(?:\/|%2F)api(?:\/|%2F)(?:v\d+(?:\/|%2F))?webhooks(?:\/|%2F)\d+(?:\/|%2F)[\w-]+/gi,
   /bmtwh_[A-Za-z0-9_-]+/g, // our own webhook signing secrets (no \b: one may follow a word character)
@@ -13,7 +14,7 @@ const SECRET_PATTERNS: RegExp[] = [
 ];
 
 /** Common key prefixes that must never appear in log output. Used by the tests as well. */
-export const SECRET_PREFIX_RE = /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{6,}|\bwhsec_[A-Za-z0-9]{6,}|\bbmtwh_[A-Za-z0-9_-]{6,}|\bgh[pousr]_[A-Za-z0-9]{20,}/;
+export const SECRET_PREFIX_RE = /\b(?:sk|rk)_(?:live|test)_[A-Za-z0-9]{6,}|\bwhsec_[A-Za-z0-9]{6,}|\bbmtwh_[A-Za-z0-9_-]{6,}|\bgh[pousr]_[A-Za-z0-9]{20,}|\bgithub_pat_[A-Za-z0-9_]{20,}/;
 
 export function redactSecrets(text: string): string {
   return SECRET_PATTERNS.reduce((out, pattern) => out.replace(pattern, "[redacted]"), text);

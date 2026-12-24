@@ -5,7 +5,7 @@ import { trackBadgeCopy } from "@/app/dashboard/badge-actions";
 import { CopyFailure } from "@/components/copy-failure";
 import { copyToClipboard } from "@/lib/clipboard";
 import { Glyph, SolidGlyph } from "@/components/glyph";
-import type { BadgeStyle } from "@/lib/creator-activity";
+import type { BadgeCopyKind } from "@/lib/creator-activity";
 
 /**
  * A square copy button: the copy icon flips to a check for a moment. The label is for the tooltip and screen
@@ -19,7 +19,7 @@ export function CopyButton({
 }: {
   value: string;
   label?: string;
-  badgeStyle?: BadgeStyle;
+  badgeStyle?: BadgeCopyKind;
   filled?: boolean;
   className?: string;
 }) {

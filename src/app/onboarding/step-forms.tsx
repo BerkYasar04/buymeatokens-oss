@@ -6,36 +6,18 @@ import { useFormStatus } from "react-dom";
 import { PaypalEmailForm } from "@/app/dashboard/stripe/paypal-form";
 import { StripeKeyForm } from "@/app/dashboard/stripe/stripe-key-form";
 import { UsdcAddressForm } from "@/app/dashboard/stripe/usdc-form";
-import { ConsentFields } from "@/components/consent-fields";
+import { ConsentFields, type ConsentDocuments } from "@/components/consent-fields";
 import { FormMessage, type ActionState } from "@/components/form-message";
 import { CreatorPaymentNotice } from "@/components/payment-notices";
-import { Glyph, PaymentMark, Spinner } from "@/components/glyph";
+import { AvailabilityLine, useAvailabilityCheck } from "@/components/use-availability-check";
+import { useFreshAnswer } from "@/components/use-fresh-answer";
+import { Glyph, PaymentMark, SolidGlyph, Spinner } from "@/components/glyph";
 import { CheckDot } from "@/components/icons";
-import {
-  DescriptionField,
-  GoalField,
-  type AiDraftSource,
-  PriceField,
-  ProjectFields,
-  SocialFields,
-  ThankYouField,
-  TokenUseField,
-} from "@/components/profile-fields";
+import { ProjectFields } from "@/components/profile-fields";
 import type { RepoSuggestion } from "@/lib/github";
-import type { GoalPeriod } from "@/lib/profile";
 import type { SetupSlug } from "@/lib/setup";
-import type { Socials } from "@/lib/socials";
-import {
-  advanceStepAction,
-  checkUsernameAction,
-  claimUsernameAction,
-  saveDescriptionAction,
-  saveGoalAction,
-  savePriceAction,
-  saveProjectAction,
-  saveSocialsAction,
-  saveTokenUseAction,
-} from "./actions";
+import paymentStyles from "@/components/payment-feedback.module.css";
+import { advanceStepAction, checkUsernameAction, claimUsernameAction, saveProjectAction } from "./actions";
 
 /** Shared by every step: where the step sits in the flow, and whether the creator is editing a finished setup. */
 export type StepNav = { back: string | null; finished: boolean };
@@ -50,6 +32,7 @@ function StepFooter({
   submitLabel,
   skipLabel,
   quiet = false,
+  disabled = false,
 }: {
   step: SetupSlug;
   nav: StepNav;
@@ -57,6 +40,7 @@ function StepFooter({
   skipLabel?: string;
   /** Outline main button, for when it only moves on without saving anything. */
   quiet?: boolean;
+  disabled?: boolean;
 }) {
   const { pending } = useFormStatus();
   const [skipping, setSkipping] = useState(false);
@@ -81,6 +65,13 @@ function StepFooter({
       )}
       <div className="ml-auto flex items-center gap-1 sm:gap-2">
         {skip && (
+          // Enter in a field presses the form's first submit button. This unseen copy of the main button comes before
+          // Skip, so Enter checks and saves the step; only a click on Skip skips it.
+          <button type="submit" disabled={pending || disabled} tabIndex={-1} aria-hidden className="sr-only">
+            {label}
+          </button>
+        )}
+        {skip && (
           <button
             type="submit"
             formAction={advanceStepAction}
@@ -95,7 +86,7 @@ function StepFooter({
         )}
         <button
           type="submit"
-          disabled={pending}
+          disabled={pending || disabled}
           className={`group whitespace-nowrap max-[360px]:gap-2 max-[360px]:px-5 sm:min-w-[9.5rem] ${quiet ? "btn-line h-12 py-0" : "btn-dark"}`}
         >
           {pending && !skipping ? (
@@ -118,8 +109,11 @@ function StepFooter({
   );
 }
 
+/** The step's action, its answer (gone once the form is edited again) and the form's onInput. */
 function useStepAction(action: (prev: ActionState, formData: FormData) => Promise<ActionState>) {
-  return useActionState<ActionState, FormData>(action, {});
+  const [state, run] = useActionState<ActionState, FormData>(action, {});
+  const { answer, onInput } = useFreshAnswer(state);
+  return [answer, run, onInput] as const;
 }
 
 // ---------- 1. Name ----------
@@ -127,51 +121,57 @@ function useStepAction(action: (prev: ActionState, formData: FormData) => Promis
 export function NameStep({
   host,
   claimed,
-  suggestedUsername,
+  suggestions,
   displayName,
-  offer,
+  legalDocuments,
   nav,
 }: {
   host: string;
   claimed: string | null;
-  suggestedUsername: string;
+  suggestions: string[];
   displayName: string;
-  /** The early access promise, shown to people who are about to claim their page. */
-  offer: string | null;
+  legalDocuments: ConsentDocuments | null;
   nav: StepNav;
 }) {
-  const [state, action] = useStepAction(claimUsernameAction);
-  const [username, setUsername] = useState(claimed ?? suggestedUsername);
+  const [state, action, onInput] = useStepAction(claimUsernameAction);
+  const [username, setUsername] = useState(claimed ?? "");
+  const usernameInput = useRef<HTMLInputElement>(null);
+  const [consentReady, setConsentReady] = useState(false);
   const [name, setName] = useState(displayName);
-  const [check, setCheck] = useState<{ value: string; available: boolean; message: string } | null>(null);
   const value = username.trim().toLowerCase();
 
-  useEffect(() => {
-    if (claimed || !value) return;
-    let live = true;
-    const timer = setTimeout(() => {
-      checkUsernameAction(value)
-        .then((result) => live && setCheck({ value, ...result }))
-        .catch(() => {});
-    }, 350);
-    return () => {
-      live = false;
-      clearTimeout(timer);
-    };
-  }, [claimed, value]);
-
-  const status = check && check.value === value ? check : null;
-  const taken = Boolean(status && !status.available);
+  const { status, retry } = useAvailabilityCheck(checkUsernameAction, value, !claimed);
+  const taken = Boolean(status && !status.failed && !status.available);
 
   return (
-    <form action={action} className="stagger mt-8 space-y-6">
+    <form action={action} onInput={onInput} className="stagger mt-8 space-y-6">
       <div>
-        <label htmlFor="username" className="label">
-          Your link
-        </label>
+        <div className="mb-1.5 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
+          <label htmlFor="username" className="text-sm font-medium text-ink">
+            Your link
+          </label>
+          {!claimed && suggestions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {suggestions.map((suggestion) => (
+                <button
+                  key={suggestion}
+                  type="button"
+                  aria-label={`Use ${suggestion}`}
+                  onClick={() => {
+                    setUsername(suggestion);
+                    usernameInput.current?.focus();
+                  }}
+                  className="-my-0.5 inline-flex h-6 items-center rounded-full border border-line bg-paper px-2 text-[13px] font-medium text-ink transition hover:border-iris hover:bg-lilac-soft"
+                >
+                  {suggestion}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
         {claimed ? (
           <div className="flex items-center gap-3 rounded-xl border border-line bg-paper px-3.5 py-2.5 text-sm">
-            <Glyph name="lock" className="size-4 shrink-0 text-muted" />
+            <SolidGlyph name="lock" className="size-4 shrink-0 text-muted" />
             <span className="min-w-0 flex-1 truncate">
               <span className="text-muted">{host}/</span>
               <span className="font-semibold text-ink">{claimed}</span>
@@ -184,16 +184,18 @@ export function NameStep({
           <>
             <div
               className={`flex items-center gap-2 rounded-xl border bg-white px-3.5 py-2.5 text-sm transition focus-within:ring-4 max-[360px]:flex-wrap max-[360px]:gap-y-0 ${
-                taken ? "border-red-300 focus-within:ring-red-100" : "border-line focus-within:border-iris focus-within:ring-iris/15"
+                taken ? "border-red-300 focus-within:border-red-500 focus-within:ring-red-100" : "border-line focus-within:border-iris focus-within:ring-iris/15"
               }`}
             >
               <span className="select-none whitespace-nowrap text-muted max-[360px]:basis-full max-[360px]:text-xs">{host}/</span>
               <input
+                ref={usernameInput}
                 id="username"
                 name="username"
                 required
                 minLength={3}
                 maxLength={30}
+                placeholder="yourlink"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
                 autoComplete="off"
@@ -201,71 +203,73 @@ export function NameStep({
                 spellCheck={false}
                 aria-describedby="username-status"
                 aria-invalid={taken || undefined}
-                className="-ml-2 w-full min-w-0 bg-transparent font-semibold text-ink outline-none max-[360px]:ml-0 max-[360px]:w-0 max-[360px]:flex-1"
+                className="-ml-2 w-full min-w-0 bg-transparent font-semibold text-ink outline-none placeholder:font-normal placeholder:text-zinc-400 max-[360px]:ml-0 max-[360px]:w-0 max-[360px]:flex-1"
               />
+              {/* The line under the field says how the check went; the field only shows that it's checking. */}
               <span className="grid size-5 shrink-0 place-items-center" aria-hidden>
-                {!value ? null : !status ? (
-                  <Spinner className="size-3.5 text-muted" />
-                ) : status.available ? (
-                  <CheckDot on className="setup-pop size-5" />
-                ) : (
-                  <span className="setup-pop grid size-5 place-items-center rounded-full bg-red-600 text-white">
-                    <Glyph name="x" strokeWidth={3} className="size-3" />
-                  </span>
-                )}
+                {value && !status ? <Spinner className="size-3.5 text-muted" /> : null}
               </span>
             </div>
-            <p id="username-status" aria-live="polite" className="mt-2 min-h-4 text-xs">
-              {!value ? (
-                <span className="text-muted">Letters, numbers and dashes.</span>
-              ) : !status ? (
-                <span className="text-muted">Checking…</span>
-              ) : status.available ? (
-                <span className="font-semibold text-ink">It&apos;s available.</span>
-              ) : (
-                <span className="text-red-700">{status.message}</span>
-              )}
-            </p>
+            <div id="username-status" aria-live="polite" className={value ? "mt-2" : "sr-only"}>
+              {value ? <AvailabilityLine status={status} retry={retry} inputId="username" /> : null}
+            </div>
           </>
         )}
       </div>
+      {/* The answer sits 8px under the form's last field, like every message. */}
       <div>
-        <label htmlFor="displayName" className="label">
-          Display name
-        </label>
-        <input
-          id="displayName"
-          name="displayName"
-          required
-          maxLength={60}
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-          className="field"
-        />
-        <p className="mt-2 text-xs text-muted">Your name or your project&apos;s. You can change it later.</p>
-      </div>
-      {offer && (
-        <div className="flex items-center gap-3.5 rounded-xl bg-lilac-soft p-3.5">
-          <span className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-white text-iris shadow-[0_1px_2px_rgba(28,28,30,0.08)]">
-            <Glyph name="gift" className="size-[18px]" />
-          </span>
-          <p className="min-w-0 text-xs leading-relaxed text-ink/75">
-            {offer}{" "}
-            <Link href="/about#lifetime-free" className="whitespace-nowrap font-semibold text-ink underline underline-offset-2">
-              How it works
-            </Link>
-          </p>
+        <div className="space-y-6">
+          <div>
+            <label htmlFor="displayName" className="label">
+              Display name
+            </label>
+            <input
+              id="displayName"
+              name="displayName"
+              required
+              maxLength={60}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+              className="field"
+            />
+            <p className="mt-2 text-xs text-muted">Your name or your project&apos;s. You can change it later.</p>
+          </div>
+          {!claimed && legalDocuments && <ConsentFields documents={legalDocuments} onChange={setConsentReady} />}
         </div>
-      )}
-      {/* Both boxes start unticked and must be ticked before the page is created (checked again on the server). */}
-      {!claimed && <ConsentFields />}
-      <FormMessage state={state} />
-      <StepFooter step="name" nav={nav} submitLabel={claimed ? "Continue" : "Claim my page"} />
+        <FormMessage state={state} className="mt-2" />
+      </div>
+      <StepFooter step="name" nav={nav} submitLabel={claimed ? "Continue" : "Claim my page"} disabled={!claimed && (!consentReady || !value || taken)} />
     </form>
   );
 }
 
-// ---------- 2. Payments ----------
+// ---------- 2. Project ----------
+
+export function ProjectStep({
+  defaultUrl,
+  defaultName,
+  repos,
+  searchEnabled = false,
+  reposError = null,
+  nav,
+}: {
+  defaultUrl: string;
+  defaultName: string;
+  repos: RepoSuggestion[];
+  searchEnabled?: boolean;
+  reposError?: string | null;
+  nav: StepNav;
+}) {
+  const [state, action, onInput] = useStepAction(saveProjectAction);
+  return (
+    <form action={action} onInput={onInput} className="stagger mt-8 space-y-6">
+      <ProjectFields defaultUrl={defaultUrl} defaultName={defaultName} repos={repos} searchEnabled={searchEnabled} reposError={reposError} error={state.error ?? null} />
+      <StepFooter step="project" nav={nav} submitLabel="Continue" skipLabel="Skip" />
+    </form>
+  );
+}
+
+// ---------- 3. Payments ----------
 
 type Method = "paypal" | "usdc" | "stripe";
 
@@ -298,13 +302,25 @@ export function PaymentsStep({
   };
   const anyConnected = Boolean(paypalEmail || usdcAddress || stripeMode);
   const [open, setOpen] = useState<Method | null>(null);
+  // Bumped when a panel opens: its form remounts, without the last answer.
+  const [opens, setOpens] = useState<Record<Method, number>>({ paypal: 0, usdc: 0, stripe: 0 });
 
-  // A method that has just been connected folds itself away.
-  const seen = useRef(connected);
-  useEffect(() => {
-    if (open && connected[open] && connected[open] !== seen.current[open]) setOpen(null);
-    seen.current = connected;
-  });
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const cancelClose = () => {
+    if (closeTimer.current) clearTimeout(closeTimer.current);
+    closeTimer.current = null;
+  };
+  useEffect(() => () => { if (closeTimer.current) clearTimeout(closeTimer.current); }, []);
+  const closeAfterSave = (method: Method) => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      closeTimer.current = null;
+      if (document.activeElement === document.body || document.getElementById(`method-${method}`)?.contains(document.activeElement)) {
+        document.getElementById(`method-toggle-${method}`)?.focus({ preventScroll: true });
+      }
+      setOpen((current) => current === method ? null : current);
+    }, 1500);
+  };
 
   const body: Record<Method, ReactNode> = {
     paypal: (
@@ -313,7 +329,7 @@ export function PaymentsStep({
           Paid straight into your PayPal. Turn on <span className="font-semibold text-ink">PayPal account optional</span>{" "}
           under Website payments so people can pay by card without a PayPal account.
         </p>
-        <PaypalEmailForm current={paypalEmail} />
+        <PaypalEmailForm key={opens.paypal} current={paypalEmail} submitLabel="Save" onSaved={() => closeAfterSave("paypal")} onActivity={cancelClose} />
       </>
     ),
     usdc: (
@@ -322,21 +338,20 @@ export function PaymentsStep({
           USDC lands in your wallet. Use one you control (MetaMask, Coinbase Wallet, Rabby, Phantom), or an exchange
           address that accepts USDC on Base.
         </p>
-        <UsdcAddressForm current={usdcAddress} />
+        <UsdcAddressForm key={opens.usdc} current={usdcAddress} submitLabel="Save" onSaved={() => closeAfterSave("usdc")} onActivity={cancelClose} />
       </>
     ),
     stripe: (
       <>
         {stripeGuide}
         <div className="h-px bg-line" />
-        <StripeKeyForm connected={Boolean(stripeMode)} />
+        <StripeKeyForm key={opens.stripe} connected={Boolean(stripeMode)} submitLabel="Save" onSaved={() => closeAfterSave("stripe")} onActivity={cancelClose} />
       </>
     ),
   };
 
   return (
     <div className="stagger mt-8">
-      <CreatorPaymentNotice className="mb-5" />
       <div className="space-y-2.5">
         {(Object.keys(METHOD_INFO) as Method[]).map((key) => {
           const info = METHOD_INFO[key];
@@ -355,10 +370,15 @@ export function PaymentsStep({
             >
               <button
                 type="button"
+                id={`method-toggle-${key}`}
                 aria-expanded={isOpen}
                 aria-controls={`method-${key}`}
-                onClick={() => setOpen(isOpen ? null : key)}
-                className="flex w-full items-center gap-3.5 p-3.5 text-left"
+                onClick={() => {
+                  cancelClose();
+                  if (!isOpen) setOpens((count) => ({ ...count, [key]: count[key] + 1 }));
+                  setOpen(isOpen ? null : key);
+                }}
+                className="flex w-full items-center gap-3.5 px-4 py-3.5 text-left"
               >
                 <span className="grid size-10 shrink-0 place-items-center rounded-xl border border-line bg-white">
                   <PaymentMark method={key} className={`size-5 ${info.color}`} />
@@ -376,7 +396,7 @@ export function PaymentsStep({
                   </span>
                 </span>
                 {on ? (
-                  <CheckDot on className="size-5" />
+                  <CheckDot on className="setup-pop size-5" />
                 ) : (
                   <span className="hidden rounded-full bg-paper px-2.5 py-1 text-[11px] font-semibold text-muted sm:inline">
                     {info.time}
@@ -387,7 +407,7 @@ export function PaymentsStep({
                   className={`size-4 shrink-0 text-muted transition-transform duration-300 ${isOpen ? "rotate-180" : ""}`}
                 />
               </button>
-              <div id={`method-${key}`} className="expand" data-open={isOpen ? "" : undefined} inert={!isOpen}>
+              <div id={`method-${key}`} className={`expand ${paymentStyles.panel}`} data-open={isOpen ? "" : undefined} inert={!isOpen}>
                 <div>
                   <div className="space-y-4 border-t border-line px-4 pb-5 pt-4">{body[key]}</div>
                 </div>
@@ -396,114 +416,19 @@ export function PaymentsStep({
           );
         })}
       </div>
+      <CreatorPaymentNotice className="mt-5" />
       <form action={advanceStepAction}>
-        {!anyConnected && (
-          <p className="mt-5 flex items-start gap-2.5 text-xs leading-relaxed text-muted">
-            <Glyph name="info" className="mt-px size-4 shrink-0" />
-            You can do this later. Your page goes up either way, but nobody can pay you until a method is connected.
-          </p>
-        )}
-        <StepFooter step="payments" nav={nav} submitLabel={anyConnected ? "Continue" : "Skip for now"} quiet={!anyConnected} />
+        {/* Folds away once a method is connected, instead of vanishing in one frame. */}
+        <div className={`expand ${paymentStyles.panel}`} data-open={anyConnected ? undefined : ""} aria-hidden={anyConnected || undefined}>
+          <div>
+            <p className="mt-5 flex items-start gap-2.5 text-xs leading-relaxed text-muted">
+              <Glyph name="info" className="mt-px size-4 shrink-0" />
+              You can do this later. Your page goes up either way, but nobody can pay you until a method is connected.
+            </p>
+          </div>
+        </div>
+        <StepFooter step="payments" nav={nav} submitLabel={anyConnected ? "Finish" : "Skip for now"} quiet={!anyConnected} />
       </form>
     </div>
-  );
-}
-
-// ---------- 3. Price ----------
-
-export function PriceStep({ defaultPrice, nav }: { defaultPrice: number; nav: StepNav }) {
-  const [state, action] = useStepAction(savePriceAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <PriceField defaultValue={defaultPrice} />
-      <FormMessage state={state} />
-      <StepFooter step="price" nav={nav} submitLabel="Continue" />
-    </form>
-  );
-}
-
-// ---------- 4. Project ----------
-
-export function ProjectStep({
-  defaultUrl,
-  defaultName,
-  repos,
-  nav,
-}: {
-  defaultUrl: string;
-  defaultName: string;
-  repos: RepoSuggestion[];
-  nav: StepNav;
-}) {
-  const [state, action] = useStepAction(saveProjectAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <ProjectFields defaultUrl={defaultUrl} defaultName={defaultName} repos={repos} />
-      <FormMessage state={state} />
-      <StepFooter step="project" nav={nav} submitLabel="Continue" skipLabel="Skip" />
-    </form>
-  );
-}
-
-// ---------- 5. Description ----------
-
-export function DescriptionStep({
-  defaultValue,
-  note,
-  ai,
-  nav,
-}: {
-  defaultValue: string;
-  note: string | null;
-  ai?: AiDraftSource;
-  nav: StepNav;
-}) {
-  const [state, action] = useStepAction(saveDescriptionAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <DescriptionField defaultValue={defaultValue} rows={6} label="About the project" note={note} ai={ai} />
-      <FormMessage state={state} />
-      <StepFooter step="description" nav={nav} submitLabel="Continue" skipLabel="Skip" />
-    </form>
-  );
-}
-
-// ---------- 6. Token use ----------
-
-export function TokensStep({ defaultValue, thankYou, nav }: { defaultValue: string; thankYou: string; nav: StepNav }) {
-  const [state, action] = useStepAction(saveTokenUseAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <TokenUseField defaultValue={defaultValue} />
-      <ThankYouField defaultValue={thankYou} />
-      <FormMessage state={state} />
-      <StepFooter step="tokens" nav={nav} submitLabel="Continue" skipLabel="Skip" />
-    </form>
-  );
-}
-
-// ---------- 7. Goal ----------
-
-export function GoalStep({ defaultValue, defaultPeriod, priceUsd, nav }: { defaultValue: number | null; defaultPeriod: GoalPeriod; priceUsd: number; nav: StepNav }) {
-  const [state, action] = useStepAction(saveGoalAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <GoalField defaultValue={defaultValue} defaultPeriod={defaultPeriod} priceUsd={priceUsd} />
-      <FormMessage state={state} />
-      <StepFooter step="goal" nav={nav} submitLabel="Continue" />
-    </form>
-  );
-}
-
-// ---------- 8. Socials ----------
-
-export function SocialsStep({ defaultValue, nav }: { defaultValue: Socials; nav: StepNav }) {
-  const [state, action] = useStepAction(saveSocialsAction);
-  return (
-    <form action={action} className="stagger mt-8 space-y-6">
-      <SocialFields defaultValue={defaultValue} />
-      <FormMessage state={state} />
-      <StepFooter step="socials" nav={nav} submitLabel="Finish" skipLabel="Skip" />
-    </form>
   );
 }

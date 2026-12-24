@@ -1,22 +1,24 @@
 // Pieces of a creator's public page, some shared with the dashboard. No hooks, so they render on the server.
 
+import type { ReactNode } from "react";
 import { Glyph, SolidGlyph, type GlyphName, type SolidGlyphName } from "@/components/glyph";
 import { ArrowUpRight, GitHubIcon, LinkIcon } from "@/components/icons";
 import { SocialIcon } from "@/components/social-icons";
 import { SupportThread, type ThreadCreator } from "@/components/support-thread";
 import { compactNumber, formatTokens, formatUsd, initials, shortName, timeAgo } from "@/lib/format";
 import type { RepoStats } from "@/lib/github";
-import { displayUrl, githubRepo, type GoalPeriod } from "@/lib/profile";
+import { displayUrl, githubRepo, tokenUseItems, type GoalPeriod } from "@/lib/profile";
 import { socialEntries, type Socials } from "@/lib/socials";
 
 /** One card per network: logo, network name, and the handle or address. */
-export function SocialLinks({ socials, className = "" }: { socials: Socials; className?: string }) {
+/** `appear` (the page editor) lets each link rise in as it's added. */
+export function SocialLinks({ socials, className = "", appear = false }: { socials: Socials; className?: string; appear?: boolean }) {
   const entries = socialEntries(socials);
   if (!entries.length) return null;
   return (
     <ul className={`grid grid-cols-1 gap-2 sm:grid-cols-2 xl:grid-cols-3 ${className}`} aria-label="Links">
       {entries.map((s) => (
-        <li key={s.key} className="min-w-0">
+        <li key={s.key} className={`min-w-0 ${appear ? "rise-in" : ""}`}>
           <a
             href={s.url}
             target="_blank"
@@ -118,10 +120,7 @@ export function ProjectCard({
 
 /** "Where the tokens go": one row per line the creator wrote. */
 export function TokenUse({ text, className = "" }: { text: string; className?: string }) {
-  const lines = text
-    .split("\n")
-    .map((line) => line.trim())
-    .filter(Boolean);
+  const lines = tokenUseItems(text);
   if (!lines.length) return null;
   return (
     <ul className={`grid grid-cols-1 gap-2 ${className}`}>
@@ -190,6 +189,28 @@ export function GoalProgress({
           `${formatTokens(Math.max(0, goal - reached))} AI tokens to go${period === "monthly" ? " this month" : ""}`
         )}
       </p>
+    </div>
+  );
+}
+
+/**
+ * The goal card before there's a goal (the page editor): the same dark card, empty, with its Add where the percent
+ * shows, so adding one fills the card in place.
+ */
+export function RestingGoal({ action }: { action: ReactNode }) {
+  return (
+    <div className="relative overflow-hidden rounded-[18px] bg-night p-5 text-white sm:p-6">
+      <div aria-hidden className="pointer-events-none absolute -right-16 -top-20 size-48 rounded-full border border-white/[0.06]" />
+      <div className="relative flex items-center justify-between gap-3">
+        <p className="eyebrow flex items-center gap-2 text-white/60">
+          <span className="size-1.5 rounded-full bg-white/30" />
+          Token goal
+        </p>
+        {action}
+      </div>
+      <p className="relative mt-4 font-display text-[28px] font-semibold leading-none tracking-[-0.04em] text-white/45">No token goal set</p>
+      <div aria-hidden className="relative mt-4 h-2 rounded-full bg-white/10" />
+      <p className="relative mt-3 text-xs text-white/55">Pick an amount, once or every month.</p>
     </div>
   );
 }

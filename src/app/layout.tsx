@@ -58,7 +58,7 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <InlineScript html="document.documentElement.classList.add('js')" />
         {/* Shows "Dashboard" instead of "Create your page" to signed-in visitors on static pages; see signed-in-hint.ts. */}
         <InlineScript html={SIGNED_IN_SCRIPT} />
-        {/* Hides the landing intro when it already played in this tab; see intro.ts. */}
+        {/* Hides the landing intro when it already played on an earlier visit; see intro.ts. */}
         <InlineScript html={INTRO_SCRIPT} />
       </head>
       <body className="min-h-dvh bg-paper font-sans text-ink antialiased">

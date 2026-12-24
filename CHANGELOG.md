@@ -13,14 +13,29 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Added
 
+- **Discord roles on buymeatokens.com:** the community server's role button is answered by the site itself
+  (`/api/discord/interactions`), so it works at any hour. One GitHub sign-in through the site's GitHub app checks
+  both roles and grants every one that applies (Creator for a page, Contributor for a merged pull request). The
+  private reply in Discord disappears 10 seconds after its link is opened. The outcome shows on `/discord/roles`,
+  a page in the site's own design.
+- **Add to README.** The badge builder, on the setup summary and the dashboard, and the project on the Page tab can put
+  the badge straight into your project's README. GitHub asks once for access to your public repos; the badge goes above the README's sponsor
+  or donation links, else at the top of a support section, else at the end, as one commit (a pull request when the
+  default branch is protected). Fenced code, HTML blocks and comments are left alone, a README that already has the
+  badge isn't touched, and the token is used for that one change and revoked right after.
+- **README checks are for admins.** The "Project README: Integrated · Checked …" line and *Check my README* are gone
+  from the creator dashboard; the README status stays on the admin pages, and the daily checks keep running.
+- **Three new badge themes:** paper, slate and mist join dark, light, iris and lilac for every README badge style
+  (`?theme=paper|slate|mist`) and the website button (`data-theme`), with swatches in both builders
+  ([#23](https://github.com/Renanuya/buymeatokens-oss/issues/23)).
 - **Analytics share links:** ready-to-copy X and LinkedIn links credit visits to the corresponding source
   ([#167](https://github.com/Renanuya/buymeatokens-oss/pull/167)).
 - **Automatic README adoption checks:** one hour after completing signup, the minute worker checks the creator's
   selected project, then their public repositories updated in the preceding two hours. Admin registrations show
   whether their own link or badge was found and link to the matching repository.
 - **README integration checks:** admins can queue public GitHub repositories, track integration and removal,
-  filter initial outreach candidates and export CSV. Creators can check their saved project from the dashboard;
-  its stored README status appears on their public profile ([#132](https://github.com/Renanuya/buymeatokens-oss/issues/132)).
+  filter initial outreach candidates and export CSV. Creators can check their saved project from the dashboard
+  ([#132](https://github.com/Renanuya/buymeatokens-oss/issues/132)).
 - **Atatürk memorial:** `/ataturk` opens with an animated signature, then shows an archival portrait,
   an English quotation and a dedication. The desktop layout fits one screen, with readable scrolling on mobile
   ([#123](https://github.com/Renanuya/buymeatokens-oss/pull/123)).
@@ -150,6 +165,53 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Changed
 
+- **The guided setup is three steps instead of eight:** claim your page, pick the project, then choose how you get
+  paid, last, so the setup ends on the step that lets the page take support. The description, token use and
+  thank-you note, goal and links are set in Settings, and old step links lead there too; the summary ends on
+  *Customize page* and *Open page*. The project is a GitHub repository: other links are refused, and flagged as soon
+  as the creator leaves the field. Creators who were partway through keep their place on the new scale
+  (one-time ledger migration `guided-setup-three-steps-v1`): past the old project step, only payments is left.
+- **One rate on every page: 1M AI tokens = $1.** Creators no longer set a price. Supporters pick 5M, 10M or 25M AI
+  tokens (5M to start) or any amount up to 500M, and tokens read as dollars on pages, badges, goals and the leaderboard.
+  Every checkout charges the fixed rate on the server; a PayPal payment of exactly what its checkout asked for keeps the
+  amount the supporter picked, and any other confirmed amount counts at 1M per dollar. `users.unit_price_cents` stays in
+  the schema, unread. Goals keep their token numbers, so a 50M goal now stands for $50.
+- **One message style.** Every error and result on the site is a small filled icon and the text, with no box, right
+  under what it's about: a field, the form's last field, or the top of the card or page (`Message` in
+  `src/components/form-message.tsx`). Errors are red with an exclamation icon, results iris. Form answers, field
+  errors, the address check, repo search, payment forms, toggles, webhooks, sign-in, the creator page, USDC results,
+  the waitlist, replies and the copy notice all use it, and every invalid field gets the same red border. A form's
+  last answer goes as soon as the form is edited, so an old error never sits next to a new one.
+- **Edit your page on the page.** The Page tab shows your real page, drawn by the same component as `/<username>`
+  with paying switched off. Each part (name, goal, project, about, where the tokens go, links, thank-you note) has a
+  dashed outline and a pencil, with room around it; an empty part is a dashed box with its title and Add. Opening a part
+  puts its fields under it, and the page shows every change at once (a newly typed repo gets its GitHub numbers).
+  Nothing is saved until **Save** in a bar that rises from the bottom as soon as anything differs from what's saved,
+  next to **Preview** (the page exactly as visitors will see it) and **Discard**. A part's **Done** checks it the way
+  the save will (`parseProfileForm` in `src/lib/profile-form.ts`, shared with the server) and folds it away;
+  **Undo changes** puts one part back. Leaving the page with unsaved changes asks first. Click your name to type over
+  it, and the camera on your photo opens a dialog to move and zoom it (drag, two fingers, the wheel, the slider or the
+  keyboard) before it shows; it uploads with Save (a 512px square made in the browser, kept in `user_avatars` and
+  served from `/api/avatar/<id>`; GitHub sign-ins no longer replace it). The goal and support card stay in view while
+  you scroll, as on the page. `#about` and the other part links open that part; page address and directory sit under
+  the page and save on their own.
+- **The page editor reads like the page** ([#232](https://github.com/Renanuya/buymeatokens-oss/issues/232)).
+  - **Frames:** they are quieter, with card-sized corners and one title size. An *Edit* label on the outline shows
+    on hover (always on touch screens).
+  - **About:** it is written in place, in the page's own type. The formatting buttons sit beside its heading, and
+    "What are you building?" is a faint placeholder; there are no Write / Preview tabs.
+  - **Thank-you note:** empty, it is the pinned note with its example faint.
+  - **Goal:**
+    - Empty, it is the dark goal card ("No token goal set") with Add where the percent shows.
+    - A new goal starts at 10M. Its amounts are tiles like the support card's (tokens and dollars), without *None*
+      or the "$ of support" strip.
+    - *Remove goal* takes the part back to its empty card.
+  - **Opening a part:** it opens where it was clicked and grows in one movement. The page moves only as far as it
+    takes to show Done.
+- **Where the tokens go is a list:** up to 6 lines of up to 100 characters, one box each (Enter starts the next line,
+  pasted lines get boxes of their own, ideas fill the next empty box). A leading "- " is no longer shown on the page.
+  Pages saved before keep their text as it is; when one is edited, every line shows, the ones past the limits are
+  flagged, and it saves once they fit, so nothing is cut without the creator choosing.
 - **Copy error notifications:** a compact notice in the site palette adds retry and dismiss controls,
   stays within mobile screens and remains visible above clipped previews.
 - **Discord notifications are cards.** Support and the test message are posted as one Components V2 card: a title,
@@ -206,6 +268,29 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 
 ### Fixed
 
+- **Page editor:** The Done button uses the filled style in every section so it is easier to spot ([#235](https://github.com/Renanuya/buymeatokens-oss/pull/235)).
+- **Fine-grained GitHub tokens are redacted.** Logs and operator alerts blank out `github_pat_` tokens too, not only
+  the classic `ghp_`-style ones, and the source check treats them as key-like literals.
+- **Add to README reaches GitHub again.** GitHub refused the separate return address it used, so it now comes back
+  through the app's one registered callback, which hands "readme." states to the README step (as it does Discord's).
+- **The Page tab's Preview shows only the page.** The page address and directory settings and the Account line under
+  it are hidden while previewing, so nothing reads as if it will appear on the live page
+  ([#223](https://github.com/Renanuya/buymeatokens-oss/issues/223)).
+- **Dashboard and slow Stripe:** the dashboard now gives Stripe reconciliation at most 3 seconds and every Stripe
+  request a 15-second timeout, so a slow or unavailable Stripe no longer keeps the dashboard from loading. Payments
+  left unchecked are confirmed on the next visit or by the daily cron, which has its own 30-second Stripe budget
+  ([#147](https://github.com/Renanuya/buymeatokens-oss/issues/147)).
+- **An unreadable answer from Stripe is reported as one.** A successful status with a body that isn't JSON used to
+  surface as a `TypeError` in the operator alerts (checkout, key check and reconciliation); it now says Stripe sent a
+  response we couldn't read.
+- **A second Save in the payment forms no longer makes the form jump.** The last answer stays until the next one
+  arrives, and a setup payment panel that opens again starts without the old "Saved.".
+- **A project name needs a letter or a digit.** A name like "-" falls back to the repo's name.
+- **No "(optional)" on the support form.** The name and message fields, and the landing page demo, just say what
+  goes in them.
+- **Enter on the setup's project step checks the link instead of skipping the step.** Enter used to press *Skip*, so
+  a wrong link looked accepted. A wrong link now keeps the creator on the step (and the Settings row open) with the
+  error under the field; *Skip* skips only when it's clicked.
 - **Clipboard failures:** copy controls announce denied or unavailable clipboard access, allow retrying,
   and record badge copies only after a successful write ([#164](https://github.com/Renanuya/buymeatokens-oss/pull/164)).
 - Restore the previous PostgreSQL client after production dashboard and creator-page requests exceeded the
@@ -241,8 +326,9 @@ The hosted service deploys continuously from `main`. Versions mark milestones, a
 - The 404 page no longer logs "Encountered a script tag while rendering React component" in development, and keeps the
   signed-in header buttons: the two inline scripts in `<head>` follow Next.js's pattern for scripts that run before
   hydration.
-- The landing intro plays once per tab: a reload, a full page load (the header and footer links) or a client-side
-  navigation back to `/` no longer shows it again, not even for a frame. A new tab still shows it once.
+- The landing intro plays on the first visit only: a reload, a new tab, a later visit, a full page load (the header
+  and footer links) or a client-side navigation back to `/` no longer shows it again, not even for a frame
+  ([#20](https://github.com/Renanuya/buymeatokens-oss/issues/20)).
 
 ## [0.1.0] - 2026-11-26
 

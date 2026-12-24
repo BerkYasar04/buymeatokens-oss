@@ -4,12 +4,11 @@ import { oneLine } from "./format";
 import { hasOffensiveLanguage } from "./name-moderation";
 
 export const BIO_MAX_LENGTH = 1_000;
-export const TOKEN_USE_MAX_LENGTH = 500;
+/** "Where the tokens go" is a short list: up to 6 lines of up to 100 characters each. */
+export const TOKEN_USE_MAX_ITEMS = 6;
+export const TOKEN_USE_ITEM_MAX_LENGTH = 100;
 export const THANK_YOU_MAX_LENGTH = 280;
 export const PROJECT_NAME_MAX_LENGTH = 80;
-export const PRICE_MIN_USD = 1;
-export const PRICE_MAX_USD = 100;
-export const PRICE_PRESETS_USD = [3, 5, 10];
 /** Goals are in units of 1M tokens; 100,000 units is 100B tokens. */
 export const GOAL_MAX_UNITS = 100_000;
 export const GOAL_PRESETS = [10, 25, 50, 100];
@@ -20,10 +19,35 @@ export function validateBio(bio: string): string | null {
     : null;
 }
 
-export function validateTokenUse(text: string): string | null {
-  return text.length > TOKEN_USE_MAX_LENGTH
-    ? `Please keep this to ${TOKEN_USE_MAX_LENGTH.toLocaleString("en-US")} characters or fewer.`
+/**
+ * The lines of "Where the tokens go": trimmed, empty ones dropped, and a leading "- ", "* " or "• " taken off, since
+ * every line already shows as its own row. Older pages were one free text box, so they can hold more or longer lines
+ * than the list allows now; those are kept as they are until the creator edits them.
+ */
+export function tokenUseItems(text: string): string[] {
+  return text
+    .split(/\r?\n/)
+    .map((line) => line.trim().replace(/^[-*•]\s+/, "").trim())
+    .filter(Boolean);
+}
+
+/** Why a token-use line can't be saved, or null. Characters are counted the way people see them (an emoji is one). */
+export function tokenUseLineProblem(line: string): string | null {
+  const length = Array.from(line.trim()).length;
+  return length > TOKEN_USE_ITEM_MAX_LENGTH
+    ? `This line is ${length} characters. Keep it to ${TOKEN_USE_ITEM_MAX_LENGTH} or fewer.`
     : null;
+}
+
+/** "Where the tokens go" as saved: its lines joined by newlines, or the first problem with them. */
+export function parseTokenUse(input: unknown): { text: string } | { error: string } {
+  const items = tokenUseItems(String(input ?? ""));
+  if (items.length > TOKEN_USE_MAX_ITEMS) {
+    return { error: `Your page shows up to ${TOKEN_USE_MAX_ITEMS} lines here. Remove ${items.length - TOKEN_USE_MAX_ITEMS === 1 ? "one" : items.length - TOKEN_USE_MAX_ITEMS}.` };
+  }
+  const long = items.find((line) => tokenUseLineProblem(line));
+  if (long) return { error: `Keep each line to ${TOKEN_USE_ITEM_MAX_LENGTH} characters or fewer.` };
+  return { text: items.join("\n") };
 }
 
 // Zero-width, bidi and other invisible format characters: they can hide or reorder text on the page.
@@ -45,16 +69,6 @@ export function parseThankYou(input: unknown): { text: string } | { error: strin
 export function validateProjectName(name: string): string | null {
   return hasOffensiveLanguage(name) ? "Please choose a project name without explicit or offensive language." : null;
 }
-
-/** Whole dollars between the limits, or null. */
-export function parsePriceUsd(input: unknown): number | null {
-  const text = String(input ?? "").trim();
-  if (!/^\d+$/.test(text)) return null;
-  const price = Number(text);
-  return price >= PRICE_MIN_USD && price <= PRICE_MAX_USD ? price : null;
-}
-
-export const PRICE_ERROR = `Price per 1M tokens must be a whole number between $${PRICE_MIN_USD} and $${PRICE_MAX_USD}.`;
 
 export const GOAL_PERIODS = ["one-time", "monthly"] as const;
 export type GoalPeriod = (typeof GOAL_PERIODS)[number];
@@ -96,11 +110,11 @@ export function normalizeProjectUrl(input: string): { url: string | null } | { e
   if (url.username || url.password || !/^[a-z\d-]+(\.[a-z\d-]+)+$/i.test(url.hostname)) return fail;
   const repo = GITHUB_REPO.exec(url.toString());
   if (repo) return { url: `https://github.com/${repo[1]}/${repo[2]}` };
-  if (/^(www\.)?github\.com$/i.test(url.hostname) && url.pathname.split("/").filter(Boolean).length < 2) {
-    return { error: "Link the repository itself, like https://github.com/you/your-project." };
+  // Pages show the repository's stats and README status, so a project is a GitHub repository.
+  if (/^(www\.)?github\.com$/i.test(url.hostname)) {
+    return { error: "Link the repository itself, like github.com/you/your-project." };
   }
-  const text = url.toString();
-  return text.length <= 300 ? { url: text } : { error: "That link is too long." };
+  return { error: "Paste a GitHub repository link, like github.com/you/your-project." };
 }
 
 /** "owner/repo" for GitHub links, otherwise null. */
@@ -127,10 +141,15 @@ export function projectNameFromUrl(url: string): string {
  * link when nothing was typed. A name taken from the link that fails the check is dropped (null); the page then
  * shows the link itself.
  */
+/** Whether a project name says anything: at least one letter or digit, so "-" or "..." doesn't count. */
+export function hasProjectNameText(name: string): boolean {
+  return /[\p{L}\p{N}]/u.test(name);
+}
+
 export function resolveProjectName(input: string, url: string): { name: string | null } | { error: string } {
   const typed = input.trim().slice(0, PROJECT_NAME_MAX_LENGTH);
   const invalid = validateProjectName(typed);
-  if (typed) return invalid ? { error: invalid } : { name: typed };
+  if (hasProjectNameText(typed)) return invalid ? { error: invalid } : { name: typed };
   const derived = projectNameFromUrl(url);
   return { name: validateProjectName(derived) ? null : derived };
 }

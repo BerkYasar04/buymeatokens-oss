@@ -3,6 +3,9 @@ import { homePathFor } from "@/lib/access";
 import { claimGuestApplication } from "@/lib/applications";
 import { appUrl } from "@/lib/config";
 import { safeEqual } from "@/lib/crypto";
+import { finishDiscordVerification, isDiscordState } from "@/lib/discord-roles";
+import { isReadmeState } from "@/lib/readme-badge";
+import { finishReadmeBadge } from "@/lib/readme-badge-callback";
 import { sessionCookie } from "@/lib/session";
 import { upsertAuthUser } from "@/lib/users";
 import { enrollCreatorEmails, sendCreatorWelcome } from "@/lib/creator-emails";
@@ -22,6 +25,10 @@ function fail() {
 export async function GET(req: NextRequest) {
   const code = req.nextUrl.searchParams.get("code");
   const state = req.nextUrl.searchParams.get("state");
+  // Discord role verification signs in through the same GitHub app and callback, but never logs anyone in.
+  if (isDiscordState(state)) return finishDiscordVerification(req);
+  // So does "Add to README" (src/app/readme-badge-actions.ts): it writes one README change and logs no one in.
+  if (isReadmeState(state)) return finishReadmeBadge(req);
   const expected = req.cookies.get(STATE_COOKIE)?.value;
   if (!code || !state || !expected || !safeEqual(state, expected)) return fail();
 

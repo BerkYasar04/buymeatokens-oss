@@ -17,6 +17,9 @@ const THEMES: { key: BadgeTheme; label: string; swatch: string }[] = [
   { key: "light", label: "Light", swatch: "bg-white ring-1 ring-inset ring-ink/15" },
   { key: "iris", label: "Iris", swatch: "bg-iris" },
   { key: "lilac", label: "Lilac", swatch: "bg-lilac" },
+  { key: "paper", label: "Paper", swatch: "bg-paper ring-1 ring-inset ring-ink/15" },
+  { key: "slate", label: "Slate", swatch: "bg-muted" },
+  { key: "mist", label: "Mist", swatch: "bg-lilac-soft ring-1 ring-inset ring-iris/25" },
 ];
 
 const CAPTIONS: Record<Kind, string> = {

@@ -320,7 +320,11 @@ export type GlyphName = keyof typeof LINE;
 
 // Original filled marks for the public profile statistics, on the same 24px grid.
 const SOLID = {
+  star: <path d="m12 2 3.1 6.2 6.9 1-5 4.9 1.2 6.9-6.2-3.3-6.2 3.3L7 14.1 2 9.2l6.9-1L12 2Z" />,
   info: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 5h2v2h-2V7Zm0 4h2v6h-2v-6Z" fillRule="evenodd" />,
+  alert: <path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 4.5h2v7h-2v-7Zm0 9h2v2h-2v-2Z" fillRule="evenodd" />,
+  camera: <path d="M9 3h6l1.8 2.5H20a2 2 0 0 1 2 2V19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V7.5a2 2 0 0 1 2-2h3.2L9 3Zm3 5.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9Zm0 2.5a2 2 0 1 1 0 4 2 2 0 0 1 0-4Z" fillRule="evenodd" />,
+  pencil: <path d="M16.7 3.1a2.6 2.6 0 0 1 3.7 0l.5.5a2.6 2.6 0 0 1 0 3.7L8.6 19.6 3 21l1.4-5.6L16.7 3.1Z" />,
   x: <path d="m6 4 6 6 6-6 2 2-6 6 6 6-2 2-6-6-6 6-2-2 6-6-6-6 2-2Z" />,
   "arrow-up-right": <path d="M6 3h15v15h-3V8.1L4.1 22 2 19.9 15.9 6H6V3Z" />,
   plus: <path d="M10.5 3h3v7.5H21v3h-7.5V21h-3v-7.5H3v-3h7.5V3Z" />,
@@ -347,6 +351,18 @@ const SOLID = {
       <path d="M2 21v-2a7 7 0 0 1 14 0v2H2ZM18 13a4 4 0 0 1 4 4v4h-4v-2a9 9 0 0 0-2.3-6H18Z" />
     </>
   ),
+  // The rows of the page settings (src/app/dashboard/settings/settings-list.tsx).
+  user: (
+    <>
+      <circle cx="12" cy="7" r="5" />
+      <path d="M3 22v-1a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8v1H3Z" />
+    </>
+  ),
+  folder: <path d="M2 5a2 2 0 0 1 2-2h6l2 3h8a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5Z" />,
+  text: <path d="M4 2h11l5 5v13a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2Zm3 10v2h10v-2H7Zm0 4v2h7v-2H7Z" fillRule="evenodd" />,
+  flag: <path d="M4 2h3v1h13l-3.5 5 3.5 5H7v9H4V2Z" />,
+  home: <path d="M12 2 2 10v12h7v-7h6v7h7V10L12 2Z" />,
+  grid: <path d="M3 3h8v8H3V3Zm10 0h8v8h-8V3ZM3 13h8v8H3v-8Zm10 0h8v8h-8v-8Z" />,
 } satisfies Record<string, ReactNode>;
 
 export type SolidGlyphName = keyof typeof SOLID;

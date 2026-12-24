@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { AppHeader } from "@/components/app-header";
 import { CreatorPageBody } from "@/components/creator-page";
 import { CreatorPageCta } from "@/components/creator-page-cta";
+import { Message } from "@/components/form-message";
 import { LegalFooter } from "@/components/legal-footer";
 import { LogoMark } from "@/components/logo";
 import { loadCreatorPage } from "@/lib/creator-page-data";
@@ -66,13 +67,15 @@ export default async function CreatorPage({ params, searchParams }: Props) {
           </p>
         )}
         {paypalThanks && (
-          <p className="mt-6 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-emerald-900">
-            <span className="font-semibold">Thank you for the fuel!</span> Your PayPal payment shows up here as soon as
-            PayPal confirms it, usually within a minute.
-          </p>
+          <Message tone="success" role="status" className="mt-6">
+            Thank you for the fuel! Your PayPal payment shows up here as soon as PayPal confirms it, usually within a
+            minute.
+          </Message>
         )}
         {error && (
-          <p className="mt-6 rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-800">{error}</p>
+          <Message role="alert" className="mt-6">
+            {error}
+          </Message>
         )}
 
         {/* The creator sees like and reply buttons on supporters' messages. */}

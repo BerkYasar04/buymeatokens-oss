@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { DirectoryView } from "@/components/directory-view";
 import { SiteFooter } from "@/components/site-footer";
 import { SiteHeader } from "@/components/site-header";
-import { listDirectory, parseFilters } from "@/lib/directory";
+import { loadDirectory } from "@/lib/directory";
 
 export const metadata: Metadata = {
   title: "Project directory",
@@ -15,8 +15,8 @@ export const metadata: Metadata = {
 export const revalidate = 300;
 
 export default async function DirectoryPage() {
-  // Like the home page: with the database down (the build) the page still renders, as the empty state.
-  const result = await listDirectory({}).catch(() => ({ filters: parseFilters({}), entries: [], hasNext: false }));
+  // With the database down (the build) the page still renders, as the unavailable state, not as an empty directory.
+  const result = await loadDirectory({});
   return (
     <>
       <SiteHeader />

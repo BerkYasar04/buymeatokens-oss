@@ -1,5 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi, onTestFinished } from "vitest";
 
 const mocks = vi.hoisted(() => ({ db: null as unknown as PGlite }));
 
@@ -20,6 +20,7 @@ import {
   USDC_MAX_AGE_MS,
   VERIFY_LEASE_MS,
   attemptUsdcPayment,
+  createUsdcPayment,
   openUsdcPayment,
   UNCONFIRMED_RETENTION_MS,
   pruneUsdcPayments,
@@ -32,7 +33,6 @@ const SENDER = "0x1111111111111111111111111111111111111111";
 const WALLET = "0x2222222222222222222222222222222222222222";
 const TX = `0x${"ab".repeat(32)}`;
 const NOW = Date.now();
-const CREATOR = { unitPriceCents: 500 };
 
 const pad = (a: string) => `0x000000000000000000000000${a.slice(2).toLowerCase()}`;
 const rpcResult = (result: unknown) =>
@@ -108,9 +108,10 @@ describe("USDC payment records", () => {
     expect(b.id).toBe(a.id);
     expect(b.supporterName).toBe("Ada");
 
-    const first = await attemptUsdcPayment(a, CREATOR, NOW);
-    const second = await attemptUsdcPayment(b, CREATOR, NOW + 1000);
-    expect(first).toMatchObject({ state: "confirmed", amountCents: 1000, units: 2, counted: true });
+    const first = await attemptUsdcPayment(a, NOW);
+    const second = await attemptUsdcPayment(b, NOW + 1000);
+    // $10 of USDC is 10M tokens, though this creator once set $5 per 1M (users.unit_price_cents is never read).
+    expect(first).toMatchObject({ state: "confirmed", amountCents: 1000, units: 10, counted: true });
     expect(second).toMatchObject({ state: "confirmed", counted: false });
     expect(await donations()).toHaveLength(1);
     expect((await query("SELECT count(*)::int AS n FROM usdc_payments")).rows[0]).toMatchObject({ n: 1 });
@@ -120,25 +121,25 @@ describe("USDC payment records", () => {
   it("an RPC outage leaves the record to re-check, and the retry confirms it", async () => {
     const p = await openUsdcPayment(input(), NOW);
     fetchMock.mockRejectedValue(new TypeError("fetch failed"));
-    expect(await attemptUsdcPayment(p, CREATOR, NOW)).toEqual({ state: "unreachable" });
+    expect(await attemptUsdcPayment(p, NOW)).toEqual({ state: "unreachable" });
     expect(await payment()).toMatchObject({ status: "sent", reason: "rpc_error", attempts: 1 });
     expect(await donations()).toHaveLength(0);
 
     chainOk();
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + 5000)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(p, NOW + 5000)).toMatchObject({ state: "confirmed", counted: true });
     expect(await payment()).toMatchObject({ status: "confirmed", attempts: 2 });
   });
 
   it("a transaction the network doesn't know yet stays open", async () => {
     const p = await openUsdcPayment(input(), NOW);
     fetchMock.mockImplementation(async () => rpcResult(null));
-    expect(await attemptUsdcPayment(p, CREATOR, NOW)).toEqual({ state: "pending" });
+    expect(await attemptUsdcPayment(p, NOW)).toEqual({ state: "pending" });
     expect(await payment()).toMatchObject({ status: "sent" });
   });
 
   it("closes a record at its expiry and never talks to the chain for it", async () => {
     const p = await openUsdcPayment(input(), NOW);
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + USDC_MAX_AGE_MS)).toEqual({ state: "expired" });
+    expect(await attemptUsdcPayment(p, NOW + USDC_MAX_AGE_MS)).toEqual({ state: "expired" });
     expect(await payment()).toMatchObject({ status: "expired" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
@@ -146,7 +147,7 @@ describe("USDC payment records", () => {
   it("two concurrent confirmations: one checks and records, the other backs off", async () => {
     const p = await openUsdcPayment(input(), NOW);
     chainOk();
-    const [a, b] = await Promise.all([attemptUsdcPayment(p, CREATOR, NOW), attemptUsdcPayment(p, CREATOR, NOW)]);
+    const [a, b] = await Promise.all([attemptUsdcPayment(p, NOW), attemptUsdcPayment(p, NOW)]);
     expect([a.state, b.state].sort()).toEqual(["busy", "confirmed"]);
     expect(await donations()).toHaveLength(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -156,22 +157,22 @@ describe("USDC payment records", () => {
     const p = await openUsdcPayment(input(), NOW);
     await query("UPDATE usdc_payments SET status = 'verifying', last_checked_at = ? WHERE id = ?", [NOW, p.id]);
     chainOk();
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + 1000)).toEqual({ state: "busy" });
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + VERIFY_LEASE_MS + 1)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(p, NOW + 1000)).toEqual({ state: "busy" });
+    expect(await attemptUsdcPayment(p, NOW + VERIFY_LEASE_MS + 1)).toMatchObject({ state: "confirmed", counted: true });
     // Crash after the donation was written but before the record was updated: the next take-over must not recount.
     await query("UPDATE usdc_payments SET status = 'verifying', last_checked_at = ? WHERE id = ?", [NOW, p.id]);
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + 2 * VERIFY_LEASE_MS)).toMatchObject({ state: "confirmed", counted: false });
+    expect(await attemptUsdcPayment(p, NOW + 2 * VERIFY_LEASE_MS)).toMatchObject({ state: "confirmed", counted: false });
     expect(await donations()).toHaveLength(1);
   });
 
   it("settles transfers under $1 as failed without counting them", async () => {
     const p = await openUsdcPayment(input(), NOW);
     chainOk(500_000n);
-    expect(await attemptUsdcPayment(p, CREATOR, NOW)).toEqual({ state: "rejected", reason: "too_small" });
+    expect(await attemptUsdcPayment(p, NOW)).toEqual({ state: "rejected", reason: "too_small" });
     expect(await donations()).toHaveLength(0);
     expect(await payment()).toMatchObject({ status: "failed", reason: "too_small" });
     fetchMock.mockClear();
-    expect(await attemptUsdcPayment(p, CREATOR, NOW + 1)).toEqual({ state: "rejected", reason: "too_small" });
+    expect(await attemptUsdcPayment(p, NOW + 1)).toEqual({ state: "rejected", reason: "too_small" });
     expect(fetchMock).not.toHaveBeenCalled();
   });
 
@@ -201,11 +202,11 @@ describe("USDC payment records", () => {
     );
     chainOk(); // the transfer went to WALLET (maker), not OTHER_WALLET
     const wrong = await openUsdcPayment({ ...input(), creatorId: "other", address: OTHER_WALLET }, NOW);
-    expect(await attemptUsdcPayment(wrong, CREATOR, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
+    expect(await attemptUsdcPayment(wrong, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
 
     const right = await openUsdcPayment(input(), NOW + 1);
     expect(right.id).not.toBe(wrong.id);
-    expect(await attemptUsdcPayment(right, CREATOR, NOW + 2)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(right, NOW + 2)).toMatchObject({ state: "confirmed", counted: true });
     expect(await donations()).toHaveLength(1);
     expect(await donations()).toMatchObject([{ creator_id: "maker" }]);
   });
@@ -262,7 +263,7 @@ describe("USDC payment records", () => {
       fetchMock.mockReset();
       chainOk(1n); // the block lookup after the gated receipt
       const finishA = late(kind);
-      const a = attemptUsdcPayment(p, CREATOR, NOW);
+      const a = attemptUsdcPayment(p, NOW);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(1));
 
       // A's lease runs out and B takes over; B is still talking to the network.
@@ -272,7 +273,7 @@ describe("USDC payment records", () => {
         await gateB;
         return rpcResult(null);
       });
-      const b = attemptUsdcPayment(p, CREATOR, NOW + VERIFY_LEASE_MS + 1);
+      const b = attemptUsdcPayment(p, NOW + VERIFY_LEASE_MS + 1);
       await vi.waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(2));
 
       finishA();
@@ -289,14 +290,14 @@ describe("USDC payment records", () => {
     const OLD_WALLET = "0x5555555555555555555555555555555555555555";
     chainOk(); // the money went to WALLET
     const stale = await openUsdcPayment({ ...input(), address: OLD_WALLET }, NOW);
-    expect(await attemptUsdcPayment(stale, CREATOR, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
+    expect(await attemptUsdcPayment(stale, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
     // Same address again: the verdict stands.
     expect(await openUsdcPayment({ ...input(), address: OLD_WALLET }, NOW + 1)).toMatchObject({ status: "failed" });
 
     const reopened = await openUsdcPayment(input(), NOW + 2);
     expect(reopened).toMatchObject({ id: stale.id, status: "sent", address: WALLET, reason: null });
-    expect(await attemptUsdcPayment(reopened, CREATOR, NOW + 3)).toMatchObject({ state: "confirmed", counted: true });
-    expect(await attemptUsdcPayment(reopened, CREATOR, NOW + 4)).toMatchObject({ state: "confirmed", counted: false });
+    expect(await attemptUsdcPayment(reopened, NOW + 3)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(reopened, NOW + 4)).toMatchObject({ state: "confirmed", counted: false });
     expect(await donations()).toHaveLength(1);
   });
 
@@ -304,16 +305,16 @@ describe("USDC payment records", () => {
     const OLD_WALLET = "0x5555555555555555555555555555555555555555";
     chainOk(); // the money went to WALLET
     const stale = await openUsdcPayment({ ...input(), address: OLD_WALLET }, NOW);
-    expect(await attemptUsdcPayment(stale, CREATOR, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
+    expect(await attemptUsdcPayment(stale, NOW)).toEqual({ state: "rejected", reason: "no_transfer" });
     await openUsdcPayment(input(), NOW + 1); // another request reopens it against WALLET
     // A request still polling with the old copy must not fail it against the old address again.
-    expect(await attemptUsdcPayment(stale, CREATOR, NOW + 2)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(stale, NOW + 2)).toMatchObject({ state: "confirmed", counted: true });
   });
 
   it("settles an amount the columns can't hold as failed, without throwing", async () => {
     chainOk(30_000_000_000_000n); // $30M, more cents than an INTEGER holds
     const p = await openUsdcPayment(input(), NOW);
-    expect(await attemptUsdcPayment(p, CREATOR, NOW)).toEqual({ state: "rejected", reason: "too_large" });
+    expect(await attemptUsdcPayment(p, NOW)).toEqual({ state: "rejected", reason: "too_large" });
     expect(await payment()).toMatchObject({ status: "failed", reason: "too_large" });
     expect(await donations()).toHaveLength(0);
   });
@@ -332,21 +333,28 @@ describe("USDC payment records", () => {
       return rpcResult({ status: "0x1", blockNumber: "0x10", logs: [log(WALLET, 10_000_000n), log(OTHER_WALLET, 7_000_000n)] });
     });
     const theirs = await openUsdcPayment({ ...input(), creatorId: "other", address: OTHER_WALLET }, NOW);
-    expect(await attemptUsdcPayment(theirs, CREATOR, NOW)).toMatchObject({ state: "confirmed", counted: true });
+    expect(await attemptUsdcPayment(theirs, NOW)).toMatchObject({ state: "confirmed", counted: true });
 
     const ours = await openUsdcPayment(input(), NOW + 1);
-    expect(await attemptUsdcPayment(ours, CREATOR, NOW + 2)).toEqual({ state: "rejected", reason: "claimed_elsewhere" });
+    expect(await attemptUsdcPayment(ours, NOW + 2)).toEqual({ state: "rejected", reason: "claimed_elsewhere" });
     const row = (await query("SELECT * FROM usdc_payments WHERE id = ?", [ours.id])).rows[0];
     expect(row).toMatchObject({ status: "failed", reason: "claimed_elsewhere", amount_cents: null });
     expect(await donations()).toMatchObject([{ creator_id: "other" }]);
   });
 
   it("one record that throws doesn't stop the background pass", async () => {
-    // A creator with a zero price makes the donation insert throw (the token count isn't a number the column takes).
+    // The donation insert fails for this creator only, as a database error would.
     await query(
-      "INSERT INTO users (id, auth_id, login, username, display_name, usdc_address, unit_price_cents, created_at) VALUES (?, ?, ?, ?, ?, ?, 0, ?)",
+      "INSERT INTO users (id, auth_id, login, username, display_name, usdc_address, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
       ["broken", "github:broken", "broken", "broken", "Broken", WALLET, NOW],
     );
+    await query(`CREATE OR REPLACE FUNCTION test_fail_broken() RETURNS trigger LANGUAGE plpgsql AS $body$
+      BEGIN IF NEW.creator_id = 'broken' THEN RAISE EXCEPTION 'insert failed'; END IF; RETURN NEW; END $body$`);
+    await query("CREATE TRIGGER test_fail_broken BEFORE INSERT ON donations FOR EACH ROW EXECUTE FUNCTION test_fail_broken()");
+    onTestFinished(async () => {
+      await query("DROP TRIGGER IF EXISTS test_fail_broken ON donations");
+      await query("DROP FUNCTION IF EXISTS test_fail_broken()");
+    });
     const other = `0x${"cd".repeat(32)}`;
     await openUsdcPayment({ ...input(other), creatorId: "broken" }, NOW);
     await openUsdcPayment(input(), NOW + 1);
@@ -374,5 +382,79 @@ describe("USDC payment records", () => {
     await openUsdcPayment(input(`0x${"cd".repeat(32)}`), NOW + 1);
     fetchMock.mockImplementation(() => new Promise(() => {})); // the RPC never answers
     expect(await recheckUsdcPayments(NOW + 120_000, 20, 50)).toEqual({ checked: 1, confirmed: 0 });
+  });
+});
+
+describe("USDC payment records created before the transfer", () => {
+  async function byId(id: string) {
+    return (await query("SELECT * FROM usdc_payments WHERE id = ?", [id])).rows[0] as Record<string, unknown>;
+  }
+
+  const upfront = (overrides: { creatorId?: string; address?: string; expectedAmountCents?: number; expiresInMs?: number } = {}) =>
+    createUsdcPayment({ creatorId: "maker", address: WALLET, expectedAmountCents: 1000, now: NOW, ...overrides });
+
+  it("creates a pending record with the expected amount and no hash", async () => {
+    const p = await upfront();
+    expect(p).toMatchObject({
+      creatorId: "maker",
+      address: WALLET,
+      network: "base",
+      status: "pending",
+      txHash: null,
+      amountCents: 1000,
+      createdAt: NOW,
+      expiresAt: NOW + USDC_MAX_AGE_MS,
+    });
+    expect((await byId(p.id)).tx_hash).toBeNull();
+  });
+
+  it("keeps two upfront records for the same creator apart", async () => {
+    const first = await upfront();
+    const second = await upfront();
+    expect(first.id).not.toBe(second.id);
+    expect((await query("SELECT * FROM usdc_payments")).rows).toHaveLength(2);
+  });
+
+  it("keeps concurrent upfront requests separate without counting support", async () => {
+    const records = await Promise.all(Array.from({ length: 4 }, () => upfront()));
+    expect(new Set(records.map((record) => record.id)).size).toBe(4);
+    const stored = (await query("SELECT status, tx_hash, attempts FROM usdc_payments")).rows;
+    expect(stored).toHaveLength(4);
+    expect(stored.every((row) => row.status === "pending" && row.tx_hash === null && row.attempts === 0)).toBe(true);
+    expect(await donations()).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("repeated and concurrent checks of an unsubmitted payment stay pending", async () => {
+    const record = await upfront();
+    const checks = await Promise.all([
+      attemptUsdcPayment(record, NOW + 1),
+      attemptUsdcPayment(record, NOW + 1),
+    ]);
+    expect(checks).toEqual([{ state: "pending" }, { state: "pending" }]);
+    expect(await attemptUsdcPayment(record, NOW + 2)).toEqual({ state: "pending" });
+    expect(await byId(record.id)).toMatchObject({ status: "pending", attempts: 0, tx_hash: null });
+    expect(await donations()).toHaveLength(0);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("rejects a bad expected amount and a missing creator", async () => {
+    await expect(upfront({ expectedAmountCents: 99 })).rejects.toThrow("expectedAmountCents");
+    await expect(upfront({ expectedAmountCents: 2_147_483_648 })).rejects.toThrow("expectedAmountCents");
+    await expect(upfront({ creatorId: "" })).rejects.toThrow("creatorId");
+  });
+
+  it("is not picked up by the background re-check", async () => {
+    const p = await upfront();
+    expect(await recheckUsdcPayments(NOW + 120_000)).toEqual({ checked: 0, confirmed: 0 });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await byId(p.id)).status).toBe("pending");
+  });
+
+  it("expires through an attempt without touching the chain", async () => {
+    const p = await upfront({ expiresInMs: 1000 });
+    expect(await attemptUsdcPayment(p, NOW + 2000)).toEqual({ state: "expired" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await byId(p.id)).status).toBe("expired");
   });
 });

@@ -1,0 +1,9 @@
+{
+  "cases": [
+    "Three ranked repositories; explicit name suggestion; custom names retained on repository changes.",
+    "Search finds repos outside the top three; empty/error states retain manual link entry; stale searches cannot overwrite current results.",
+    "Initial provider failure can be retried successfully.",
+    "No horizontal overflow at 320/360/390/430/768/1440px."
+  ],
+  "errors": []
+}

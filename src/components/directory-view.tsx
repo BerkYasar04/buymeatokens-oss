@@ -1,7 +1,10 @@
 import Link from "next/link";
+import { retryList } from "@/app/actions/retry-list";
 import { cardLines } from "@/lib/creator-card";
-import { CATEGORIES, LANGUAGES, QUERY_MAX, type DirectoryEntry, type DirectoryResult } from "@/lib/directory";
+import { CATEGORIES, LANGUAGES, QUERY_MAX, QUERY_MIN, type DirectoryEntry, type DirectoryResult, type DirectoryUnavailable } from "@/lib/directory";
 import { Avatar } from "./avatar";
+import { EmptyState } from "./empty-state";
+import { Message } from "./form-message";
 import { PageTitle } from "./page-title";
 
 const SELECT = "field h-11 py-0";
@@ -51,8 +54,10 @@ function pageHref(filters: DirectoryResult["filters"], page: number) {
 }
 
 /** The directory's search form and results; the plain GET form needs no client script. */
-export function DirectoryView({ result }: { result: DirectoryResult }) {
-  const { filters, entries, hasNext } = result;
+export function DirectoryView({ result }: { result: DirectoryResult | DirectoryUnavailable }) {
+  const { filters } = result;
+  const unavailable = "unavailable" in result;
+  const { entries, hasNext } = unavailable ? { entries: [], hasNext: false } : result;
   const filtered = Boolean(filters.q || filters.category || filters.language);
   return (
     <main className="wrap py-16 md:py-24">
@@ -60,14 +65,17 @@ export function DirectoryView({ result }: { result: DirectoryResult }) {
         Projects whose creators chose to be listed. Search by name or description, or filter by category and language.
       </PageTitle>
 
-      <form action="/directory/search" role="search" className="mt-10 grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
+      <div className="mt-10">
+      <form action="/directory/search" role="search" className="grid grid-cols-1 gap-3 sm:grid-cols-[minmax(0,1fr)_auto_auto_auto]">
         <input
           type="search"
           name="q"
-          defaultValue={filters.q}
+          defaultValue={filters.typed}
           maxLength={QUERY_MAX}
           placeholder="Search projects"
           aria-label="Search projects"
+          aria-invalid={filters.tooShort || undefined}
+          aria-describedby={filters.tooShort ? "directory-q-error" : undefined}
           className="field h-11 py-0"
         />
         <select name="category" defaultValue={filters.category} aria-label="Category" className={SELECT}>
@@ -80,8 +88,27 @@ export function DirectoryView({ result }: { result: DirectoryResult }) {
         </select>
         <button type="submit" className="btn-dark h-11 py-0">Search</button>
       </form>
+      {filters.tooShort && <Message id="directory-q-error" className="mt-2">Type at least {QUERY_MIN} characters to search.</Message>}
+      </div>
 
-      {entries.length > 0 ? (
+      {unavailable ? (
+        <EmptyState title="The directory is unavailable." hint="We couldn't load projects. Try again in a moment.">
+          {/* Not an empty directory, so keep it out of the index (the page may be a cached build). */}
+          <meta name="robots" content="noindex" />
+          {filtered || filters.page > 1 ? (
+            <Link href={pageHref(filters, filters.page)} className="link-arrow">
+              Try again
+            </Link>
+          ) : (
+            // The unfiltered page is cached, so a link back to it could show this same card again.
+            <form action={retryList.bind(null, "/directory")}>
+              <button type="submit" className="link-arrow cursor-pointer">
+                Try again
+              </button>
+            </form>
+          )}
+        </EmptyState>
+      ) : entries.length > 0 ? (
         <ul className="mt-8 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
           {entries.map((entry) => (
             <li key={entry.username} className="flex">
@@ -90,17 +117,14 @@ export function DirectoryView({ result }: { result: DirectoryResult }) {
           ))}
         </ul>
       ) : (
-        <div className="card mt-8 p-8 text-center sm:p-12">
-          <p className="font-display text-xl font-semibold tracking-[-0.03em]">
-            {filtered ? "No projects match." : "No projects listed yet."}
-          </p>
-          <p className="mt-2 text-sm text-muted">
-            {filtered ? "Try a different word, or clear the filters." : "Creators can list theirs from their page settings."}
-          </p>
-          <Link href={filtered ? "/directory" : "/apply"} className="link-arrow mt-5">
+        <EmptyState
+          title={filtered ? "No projects match." : "No projects listed yet."}
+          hint={filtered ? "Try a different word, or clear the filters." : "Creators can list theirs from their page settings."}
+        >
+          <Link href={filtered ? "/directory" : "/apply"} className="link-arrow">
             {filtered ? "Clear search" : "Create your page"}
           </Link>
-        </div>
+        </EmptyState>
       )}
 
       {(filters.page > 1 || hasNext) && (

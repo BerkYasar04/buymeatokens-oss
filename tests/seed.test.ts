@@ -1,5 +1,6 @@
 import { PGlite } from "@electric-sql/pglite";
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
+import { NextRequest } from "next/server";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ db: null as unknown as PGlite, args: [] as unknown[][] }));
 
@@ -16,10 +17,12 @@ vi.mock("../src/lib/db", async (importOriginal) => {
   };
 });
 
-import { DEMO_CREATORS, DEMO_STRIPE_KEY, seedDatabaseUrl, seedDemoData } from "../scripts/lib/demo-seed";
+import { POST } from "../src/app/api/auth/dev/route";
+import { DEMO_CREATORS, DEMO_STRIPE_KEY, seedDatabaseUrl, seedDemoData } from "../src/lib/demo-seed";
 import { decrypt } from "../src/lib/crypto";
 import { SCHEMA, query } from "../src/lib/db";
 import { getStats, goalReached, unitsSince } from "../src/lib/donations";
+import { SESSION_COOKIE } from "../src/lib/session";
 import { getUserByUsername, hasPaymentMethod } from "../src/lib/users";
 import { validateUsername } from "../src/lib/validation";
 
@@ -135,5 +138,81 @@ describe("seedDatabaseUrl", () => {
     expect(() =>
       seedDatabaseUrl({ POSTGRES_URL: "postgres://u:p@localhost/x", PROD_POSTGRES_URL: "postgres://u:p@prod.example.com/x" }),
     ).toThrow(/PROD_POSTGRES_URL/);
+  });
+});
+
+describe("development sample login", () => {
+  const appUrl = "http://localhost:3000";
+
+  function login(fields: Record<string, string>) {
+    return POST(new NextRequest(appUrl + "/api/auth/dev", {
+      method: "POST",
+      body: new URLSearchParams(fields),
+    }));
+  }
+
+  beforeEach(() => {
+    vi.stubEnv("NODE_ENV", "development");
+    vi.stubEnv("DEV_LOGIN", "true");
+    vi.stubEnv("GATED_SIGNUPS", "false");
+    vi.stubEnv("APP_URL", appUrl);
+    vi.stubEnv("POSTGRES_URL", "postgres://u:p@localhost/demo");
+    vi.stubEnv("PROD_POSTGRES_URL", undefined);
+    vi.stubEnv("SESSION_SECRET", "test-session-secret".repeat(2));
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  it("still creates an empty account when sample data is not selected", async () => {
+    const response = await login({ name: "new-dev" });
+    expect(response.status).toBe(303);
+    expect(response.headers.get("location")).toBe(appUrl + "/onboarding");
+    expect(response.cookies.get(SESSION_COOKIE)?.httpOnly).toBe(true);
+    const data = await snapshot();
+    expect(data.users).toMatchObject([{ auth_id: "dev:new-dev", username: null }]);
+    expect(data.donations).toEqual([]);
+  });
+
+  it("opens the populated dashboard on concurrent first logins and preserves edits on retry", async () => {
+    const responses = await Promise.all([login({ sample: "demo-full" }), login({ sample: "demo-full" })]);
+    for (const response of responses) {
+      expect(response.status).toBe(303);
+      expect(response.headers.get("location")).toBe(appUrl + "/dashboard");
+      expect(response.cookies.has(SESSION_COOKIE)).toBe(true);
+    }
+    expect((await getStats("seed-demo-full", "live")).units).toBe(41);
+    await query("UPDATE users SET display_name = 'My edited demo' WHERE id = 'seed-demo-full'");
+    await query("UPDATE donations SET reply = 'My reply' WHERE id = 'seed-demo-full-1'");
+    const before = await snapshot();
+    expect(before.users).toHaveLength(1);
+    expect(before.donations).toHaveLength(5);
+    expect(before.support_notifications).toHaveLength(5);
+    await login({ sample: "demo-full" });
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it("starts guided setup and resumes the next step after saving progress", async () => {
+    expect((await login({ sample: "demo-new" })).headers.get("location")).toBe(appUrl + "/onboarding/project");
+    await query("UPDATE users SET setup_progress = 2 WHERE id = 'seed-demo-new'");
+    expect((await login({ sample: "demo-new" })).headers.get("location")).toBe(appUrl + "/onboarding/payments");
+  });
+
+  it("keeps an existing account with the sample name and issues no session for it", async () => {
+    await login({ name: "demo-full" });
+    const before = await snapshot();
+    const response = await login({ sample: "demo-full" });
+    expect(response.headers.get("location")).toBe(appUrl + "/login?error=sample_name_taken");
+    expect(response.cookies.has(SESSION_COOKIE)).toBe(false);
+    expect(await snapshot()).toEqual(before);
+  });
+
+  it.each([
+    ["NODE_ENV", "production"],
+    ["DEV_LOGIN", "false"],
+    ["POSTGRES_URL", "postgres://u:p@remote.example/demo"],
+    ["PROD_POSTGRES_URL", "postgres://u:p@prod.example/demo"],
+  ])("refuses sample login with %s=%s", async (name, value) => {
+    vi.stubEnv(name, value);
+    expect((await login({ sample: "demo-full" })).status).toBe(404);
+    expect((await snapshot()).users).toEqual([]);
   });
 });

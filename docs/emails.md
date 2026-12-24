@@ -39,7 +39,9 @@ operator also gets **site alerts** about server errors and payment problems.
   off are marked `skipped`, so turning it back on never announces old support.
 - Only payments confirmed after the feature shipped (ledger row `support-notifications-v1`) and within the last
   seven days are announced, so enabling live email after a pause doesn't mail old news.
-- Refunded or reversed support that hasn't been announced yet is never announced. Test-mode payments are labelled.
+- Refunded or reversed support that hasn't been announced yet is never announced. Test-mode payments are labelled
+  and never added to live totals: a mixed batch is counted from its live payments, and the test ones are mentioned
+  separately.
 - Supporters type their name and message freely: both are escaped, and the name is cleaned to one short line before it
   goes into a subject.
 

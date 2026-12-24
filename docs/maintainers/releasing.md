@@ -37,6 +37,23 @@ After a deploy:
 2. If anything is wrong, use **Vercel → Deployments → Instant Rollback** to go back to the previous deployment.
    Rollbacks don't undo schema changes, which is why schema changes must be backward compatible.
 
+### Publishing blog posts
+
+The blog reads the `blog_posts` table in Supabase Postgres. The first blog query imports the original Markdown
+posts and records the import in `schema_migrations`. Their slugs stay the same. Edit the table for future content
+changes. The old files are the import source.
+
+In the Supabase Table Editor, set the article's slug, title, description, category and Markdown body. Set
+`published_on` to today (UTC) or an earlier date and set `draft` to false to publish. Set `updated_on` when you
+make a substantive update. The post page, social cards, blog index, RSS and sitemap read those changes without a
+deployment. The home page refreshes its guide links on its existing five-minute interval.
+
+For automation, configure a dedicated `BLOG_PUBLISH_TOKEN` in the GitHub production environment. The Deploy
+workflow passes it to Vercel at runtime. Send `POST /api/blog/publish` with a bearer token and a JSON object
+containing `slug` and `markdown`. The Markdown uses the same frontmatter as the original files. A new article
+returns 201, an identical retry returns 200, and a different article with the same slug returns 409. Update any
+existing articles in the Table Editor. Keep this token in the automation's secret store.
+
 ### Deploying a schema change
 
 - Merge it **on its own**, not bundled with unrelated changes: merging is deploying.

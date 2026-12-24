@@ -11,18 +11,7 @@ import { requireCreator } from "@/lib/session";
 import { StripeApiError, keyMode, verifyRestrictedKey } from "@/lib/stripe";
 import { BASE, isEvmAddress } from "@/lib/usdc";
 import { isEmail } from "@/lib/paypal";
-import {
-  PRICE_ERROR,
-  normalizeProjectUrl,
-  parseGoalPeriod,
-  parseGoalUnits,
-  parsePriceUsd,
-  resolveProjectName,
-  validateBio,
-  parseThankYou,
-  validateTokenUse,
-} from "@/lib/profile";
-import { SOCIAL_NETWORKS, socialsFromForm } from "@/lib/socials";
+import { parseProfileForm } from "@/lib/profile-form";
 import { disableAlerts, rotateAlertsToken } from "@/lib/stream-alerts";
 import { formatDate } from "@/lib/format";
 import {
@@ -36,7 +25,6 @@ import {
   USERNAME_CHANGE_COOLDOWN_DAYS,
   USERNAME_REDIRECT_MS,
   type Creator,
-  type ProfileUpdate,
 } from "@/lib/users";
 import { normalizeUsername, validateUsername } from "@/lib/validation";
 
@@ -50,53 +38,17 @@ function refresh(username: string) {
   revalidatePath("/leaderboard", "layout");
 }
 
+/**
+ * Saves the page details a settings row sends. Each detail is saved only when the form has its field, so a row never
+ * touches the others. There is no price to save: every page uses 1M AI tokens = $1 (src/lib/pricing.ts).
+ */
 export async function updateProfileAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const user = await requireCreator();
   assertConsent(user);
-  const displayName = String(formData.get("displayName") ?? "").trim().slice(0, 60);
-  const bioInput = String(formData.get("bio") ?? "");
-  const bio = bioInput.trim();
-  const price = parsePriceUsd(formData.get("price"));
-
-  if (!displayName) return { error: "Display name can't be empty." };
-  const invalidBio = validateBio(bioInput);
-  if (invalidBio) return { error: invalidBio };
-  if (price === null) return { error: PRICE_ERROR };
-  const update: ProfileUpdate = { displayName, bio, unitPriceCents: price * 100 };
-
-  // The page details below are only saved when the form sends them.
-  if (formData.has("projectUrl")) {
-    const link = normalizeProjectUrl(String(formData.get("projectUrl") ?? ""));
-    if ("error" in link) return { error: link.error };
-    const project = link.url ? resolveProjectName(String(formData.get("projectName") ?? ""), link.url) : { name: null };
-    if ("error" in project) return { error: project.error };
-    update.projectUrl = link.url;
-    update.projectName = project.name;
-  }
-  if (formData.has("tokenUse")) {
-    const tokenUse = String(formData.get("tokenUse") ?? "");
-    const invalid = validateTokenUse(tokenUse);
-    if (invalid) return { error: invalid };
-    update.tokenUse = tokenUse.trim();
-  }
-  if (formData.has("thankYou")) {
-    const note = parseThankYou(formData.get("thankYou"));
-    if ("error" in note) return { error: note.error };
-    update.thankYou = note.text;
-  }
-  if (formData.has("goal")) {
-    const goal = parseGoalUnits(formData.get("goal"));
-    if ("error" in goal) return { error: goal.error };
-    update.goalUnits = goal.units;
-    const period = parseGoalPeriod(formData.get("goalPeriod"));
-    if ("error" in period) return { error: period.error };
-    update.goalPeriod = period.period;
-  }
-  if (SOCIAL_NETWORKS.some((n) => formData.has(`social_${n.key}`))) {
-    const parsed = socialsFromForm(formData);
-    if ("error" in parsed) return { error: parsed.error };
-    update.socials = parsed.socials;
-  }
+  const parsed = parseProfileForm(formData);
+  if ("error" in parsed) return { error: parsed.error };
+  const { update } = parsed;
+  if (Object.keys(update).length === 0) return { error: "There was nothing to save." };
 
   await updateProfile(user.id, update);
   refresh(user.username);

@@ -1,0 +1,111 @@
+const { chromium } = await import(process.env.PLAYWRIGHT_MODULE || 'playwright');
+import { fileURLToPath } from 'node:url';
+import assert from 'node:assert/strict';
+import { mkdirSync, copyFileSync, writeFileSync } from 'node:fs';
+const origin=process.env.APP_URL || 'http://127.0.0.1:3044';
+if (!['localhost','127.0.0.1','[::1]'].includes(new URL(origin).hostname)) throw new Error('Use a local development server.');
+const out=fileURLToPath(new URL('.',import.meta.url));
+mkdirSync(out,{recursive:true});
+for(const width of [1440,390])copyFileSync(fileURLToPath(new URL(`../onboarding-steps/payments-after-${width}.png`,import.meta.url)),`${out}/before-${width}.png`);
+const browser=await chromium.launch({channel:'chrome',headless:true});
+const result={cases:[],errors:[]};
+try {
+ const context=await browser.newContext({viewport:{width:390,height:844},reducedMotion:'no-preference'});
+ const page=await context.newPage();
+ page.on('pageerror',error=>result.errors.push(error.message));
+ await page.goto(`${origin}/login`,{waitUntil:'networkidle'});
+ await page.locator('input[name="name"]').fill('payment-feedback-check');
+ await page.getByRole('button',{name:'Continue without GitHub',exact:true}).click();
+ await page.waitForURL('**/onboarding/**');
+ if(new URL(page.url()).pathname==='/onboarding/name') {
+  await page.locator('#username').fill('payment-feedback-check');
+  await page.getByText("It's available.",{exact:true}).waitFor();
+  for(const title of ['Terms of Service','Privacy Policy']) {
+   await page.getByRole('button',{name:new RegExp(`^${title}`)}).click();
+   const dialog=page.getByRole('dialog',{name:title,exact:true});
+   await dialog.getByRole('region',{name:title,exact:true}).evaluate(el=>el.scrollTop=el.scrollHeight);
+   const accept=dialog.getByRole('button',{name:'I have read and agree'});
+   for(let i=0;i<50&&await accept.isDisabled();i++)await page.waitForTimeout(50);
+   await accept.click();
+  }
+  await page.getByRole('checkbox',{name:'I am at least 18 years old.'}).check();
+  await page.getByRole('button',{name:'Claim my page',exact:true}).click();
+  await page.waitForURL('**/onboarding/payments');
+ } else await page.goto(`${origin}/onboarding/payments`,{waitUntil:'networkidle'});
+ const toggle=page.locator('#method-toggle-paypal');
+ await toggle.click();
+ const form=page.locator('form').filter({has:page.locator('#paypal-email')});
+ const input=page.locator('#paypal-email');
+ const save=form.getByRole('button',{name:'Save',exact:true});
+ assert.equal(await form.getAttribute('novalidate'),'');
+ await input.fill('');
+ await save.click();
+ await form.getByRole('alert').filter({hasText:'Enter your PayPal email address.'}).waitFor();
+ assert.equal(await input.getAttribute('aria-invalid'),'true');
+ assert.equal(await input.evaluate(el=>el===document.activeElement),true);
+ await input.fill('invalid-email');
+ await save.click();
+ await form.getByRole('alert').filter({hasText:'Enter a valid email address'}).waitFor();
+ result.cases.push('Required and invalid-email feedback uses custom alert UI, field association and focus; no native validation bubble.');
+ await page.waitForTimeout(650);
+ for(const width of [390,1440]) {
+  await page.setViewportSize({width,height:width===390?844:1000});
+  await page.screenshot({path:`${out}/error-${width}.png`,fullPage:true,style:'nextjs-portal {display:none !important}'});
+ }
+ await page.setViewportSize({width:390,height:844});
+ await input.fill('feedback@example.com');
+ await save.click();
+ await form.getByRole('status').filter({hasText:'Saved'}).waitFor();
+ await page.screenshot({path:`${out}/success-390.png`,fullPage:true,style:'nextjs-portal {display:none !important}'});
+ await page.waitForTimeout(500);
+ assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ const expandedHeight=await page.locator('#method-paypal').evaluate(el=>el.getBoundingClientRect().height);
+ await page.waitForFunction(()=>document.querySelector('#method-toggle-paypal').getAttribute('aria-expanded')==='false');
+ const collapsingHeight=await page.locator('#method-paypal').evaluate(el=>el.getBoundingClientRect().height);
+ assert.ok(collapsingHeight>0&&collapsingHeight<=expandedHeight);
+ await page.waitForTimeout(550);
+ assert.ok(await page.locator('#method-paypal').evaluate(el=>el.getBoundingClientRect().height)<1);
+ result.cases.push('Successful real save shows feedback for at least 500ms, then collapses through intermediate height to zero.');
+ await toggle.click();
+ const response=page.waitForResponse(r=>r.request().method()==='POST'&&new URL(r.url()).pathname==='/onboarding/payments');
+ await save.click(); await response;
+ await form.getByRole('status').filter({hasText:'Saved'}).waitFor();
+ await page.waitForTimeout(400);
+ assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ await input.fill('editing@example.com');
+ await page.waitForTimeout(1500);
+ assert.equal(await toggle.getAttribute('aria-expanded'),'true');
+ result.cases.push('Saving the same address still gives feedback; typing cancels the pending automatic close.');
+ await save.click();
+ await form.getByRole('status').filter({hasText:'Saved'}).waitFor();
+ await page.locator('#method-toggle-usdc').click();
+ await page.waitForTimeout(1400);
+ assert.equal(await page.locator('#method-toggle-usdc').getAttribute('aria-expanded'),'true');
+ const wallet=page.locator('#address');
+ await wallet.fill('not-a-wallet');
+ const walletForm=page.locator('form').filter({has:wallet});
+ await walletForm.getByRole('button',{name:'Save',exact:true}).click();
+ await walletForm.getByRole('alert').waitFor();
+ assert.equal(await wallet.inputValue(),'not-a-wallet');
+ await page.waitForTimeout(1400);
+ assert.equal(await page.locator('#method-toggle-usdc').getAttribute('aria-expanded'),'true');
+ result.cases.push('Switching methods cancels pending closure. Server-side wallet errors retain input and keep the panel open.');
+ await page.locator('#method-toggle-stripe').click();
+ const key=page.locator('#key');
+ const keyForm=page.locator('form').filter({has:key});
+ await keyForm.getByRole('button',{name:'Save',exact:true}).click();
+ await keyForm.getByRole('alert').filter({hasText:'Enter your Stripe restricted key.'}).waitFor();
+ result.cases.push('Stripe required-field errors use the same custom feedback.');
+ await page.emulateMedia({reducedMotion:'reduce'});
+ assert.equal(await page.locator('#method-stripe').evaluate(el=>getComputedStyle(el).transitionDuration),'0s');
+ for(const width of [320,390,1440]) {
+  await page.setViewportSize({width,height:844});
+  assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
+ }
+ result.cases.push('Reduced-motion disables transitions; no horizontal overflow at 320/390/1440px.');
+ assert.deepEqual(result.errors,[]);
+ console.log(JSON.stringify(result));
+} finally {
+ writeFileSync(`${out}/browser-results.json`,JSON.stringify(result,null,2)+'\n');
+ await browser.close();
+}

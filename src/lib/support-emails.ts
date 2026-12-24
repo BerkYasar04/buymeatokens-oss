@@ -50,22 +50,27 @@ export const cleanName = (name: string, max = 40) => oneLine(name, max);
 
 export function supportEmail(creator: { displayName: string; username: string }, items: SupportItem[], base = appUrl()) {
   const firstName = shortName(creator.displayName) || creator.username;
-  const total = items.reduce((sum, i) => sum + i.units, 0);
-  const cents = items.reduce((sum, i) => sum + i.amountCents, 0);
-  const test = items.every((i) => i.test);
-  const one = items.length === 1 ? items[0] : null;
+  // Live and test-mode payments are never added together: a mixed batch is counted from its live payments only.
+  const sim = items.filter((i) => i.test);
+  const live = items.filter((i) => !i.test);
+  const test = live.length === 0;
+  const counted = test ? sim : live;
+  const total = counted.reduce((sum, i) => sum + i.units, 0);
+  const cents = counted.reduce((sum, i) => sum + i.amountCents, 0);
+  const one = counted.length === 1 ? counted[0] : null;
   const who = one ? cleanName(one.supporterName) || "Someone" : null;
   const subject = `${test ? "[Test] " : ""}${one ? `${who} bought you ${formatTokens(one.units)} tokens`
-    : `${items.length} supporters bought you ${formatTokens(total)} tokens`}`;
-  const heading = one ? `You just got ${formatTokens(total)} tokens.` : `You got ${formatTokens(total)} tokens from ${items.length} supporters.`;
+    : `${counted.length} supporters bought you ${formatTokens(total)} tokens`}`;
+  const heading = one ? `You just got ${formatTokens(total)} tokens.` : `You got ${formatTokens(total)} tokens from ${counted.length} supporters.`;
   const paragraphs = [
     one
       ? `${who} supported your page with ${formatUsd(one.amountCents)} via ${METHOD_LABEL[one.method] ?? one.method}.`
-      : `${items.length} people supported your page, ${formatUsd(cents)} in all.`,
+      : `${counted.length} people supported your page, ${formatUsd(cents)} in all.`,
     ...(test ? ["This was a test-mode payment, so no real money moved."] : []),
+    ...(!test && sim.length ? [`This batch also had ${sim.length} test-mode payment${sim.length === 1 ? "" : "s"} worth ${formatUsd(sim.reduce((sum, i) => sum + i.amountCents, 0))}. Test payments are not counted above and no real money moved.`] : []),
     "A thank-you goes a long way: reply to or like a message from your dashboard and it shows on your page.",
   ];
-  const listed = items.slice(0, LISTED);
+  const listed = [...live, ...sim].slice(0, LISTED);
   const rows = listed.map((i) => supportRow({
     name: cleanName(i.supporterName, 60) || "Someone",
     meta: `${formatTokens(i.units)} tokens · ${METHOD_LABEL[i.method] ?? i.method}${i.test ? " · test" : ""}`,
@@ -88,7 +93,7 @@ export function supportEmail(creator: { displayName: string; username: string },
   });
   const text = [`Hi ${firstName},`, "", heading, "", ...paragraphs.flatMap((p) => [p, ""]),
     ...listed.flatMap((i) => [
-      `+${formatUsd(i.amountCents)}  ${cleanName(i.supporterName, 60) || "Someone"} (${formatTokens(i.units)} tokens, ${METHOD_LABEL[i.method] ?? i.method})`,
+      `+${formatUsd(i.amountCents)}  ${cleanName(i.supporterName, 60) || "Someone"} (${formatTokens(i.units)} tokens, ${METHOD_LABEL[i.method] ?? i.method}${i.test ? ", test" : ""})`,
       ...(i.message.trim() ? [`  "${i.message.trim()}"`] : []),
     ]),
     ...(more > 0 ? [`and ${more} more on your dashboard`] : []), "",

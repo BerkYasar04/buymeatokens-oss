@@ -41,7 +41,7 @@ vi.mock("../src/lib/github", async (importOriginal) => {
 import { SCHEMA, query } from "../src/lib/db";
 import { TERMS_VERSION } from "../src/lib/legal/config";
 import { renderBadge } from "../src/lib/badge";
-import { badgeQuery, parseBadgeStyle, parseBadgeTheme } from "../src/lib/badge-options";
+import { BADGE_THEMES, badgeQuery, parseBadgeStyle, parseBadgeTheme } from "../src/lib/badge-options";
 import { isContributor } from "../src/lib/contributors";
 import { HISTORY_DAYS, HISTORY_MONTHS, earningsHistory, listRecentPaid } from "../src/lib/donations";
 import { likeSupportAction, replyToSupportAction } from "../src/app/dashboard/support-actions";
@@ -161,6 +161,7 @@ describe("README badge options", () => {
     expect(parseBadgeStyle("pill")).toBe("pill");
     expect(parseBadgeStyle("<script>")).toBe("button");
     expect(parseBadgeTheme("iris")).toBe("iris");
+    expect(parseBadgeTheme("mist")).toBe("mist");
     expect(parseBadgeTheme(null)).toBe("dark");
   });
 
@@ -171,7 +172,7 @@ describe("README badge options", () => {
   });
 
   it.each(["button", "flat", "pill"] as const)("renders the %s style in every theme", (style) => {
-    for (const theme of ["dark", "light", "iris", "lilac"] as const) {
+    for (const theme of BADGE_THEMES) {
       const svg = renderBadge("12M tokens", style, theme);
       expect(svg).toMatch(/^<svg [^>]*width="[\d.]+" height="(20|28|36)"/);
       expect(svg).toContain("<title>");

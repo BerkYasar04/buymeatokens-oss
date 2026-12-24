@@ -1,0 +1,11 @@
+{
+  "cases": [
+    "Required and invalid-email feedback uses custom alert UI, field association and focus; no native validation bubble.",
+    "Successful real save shows feedback for at least 500ms, then collapses through intermediate height to zero.",
+    "Saving the same address still gives feedback; typing cancels the pending automatic close.",
+    "Switching methods cancels pending closure. Server-side wallet errors retain input and keep the panel open.",
+    "Stripe required-field errors use the same custom feedback.",
+    "Reduced-motion disables transitions; no horizontal overflow at 320/390/1440px."
+  ],
+  "errors": []
+}

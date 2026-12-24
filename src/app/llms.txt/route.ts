@@ -1,14 +1,15 @@
-import { CATEGORIES, getAllPosts } from "@/lib/blog";
+import { CATEGORIES } from "@/lib/blog";
+import { getPublishedPosts } from "@/lib/blog-store";
 import { appUrl, DISCORD_URL } from "@/lib/config";
 import { SITE_SUMMARY, siteFacts } from "@/lib/seo";
 
 // llms.txt (https://llmstxt.org): a plain Markdown map of the site for AI assistants and agents.
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET() {
   const base = appUrl();
-  const posts = getAllPosts();
+  const posts = await getPublishedPosts();
   const guides = CATEGORIES.map((category) => {
     const items = posts.filter((post) => post.category === category.slug);
     if (items.length === 0) return "";

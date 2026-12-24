@@ -1,14 +1,15 @@
-import { categoryOf, getAllPosts } from "@/lib/blog";
+import { categoryOf } from "@/lib/blog";
+import { getPublishedPosts } from "@/lib/blog-store";
 import { appUrl } from "@/lib/config";
 import { SITE_SUMMARY, siteFacts } from "@/lib/seo";
 
 // Every blog post as Markdown in one file, for AI assistants that read whole sites (see /llms.txt).
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
-export function GET() {
+export async function GET() {
   const base = appUrl();
-  const posts = getAllPosts();
+  const posts = await getPublishedPosts();
   const sections = posts.map((post) =>
     [
       `# ${post.title}`,

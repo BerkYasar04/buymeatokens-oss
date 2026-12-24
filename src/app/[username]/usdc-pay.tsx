@@ -1,14 +1,16 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import { CopyButton } from "@/components/copy-button";
+import { Message } from "@/components/form-message";
 import { ArrowUpRight } from "@/components/icons";
 import { SupporterPaymentNotice, UsdcNetworkWarning } from "@/components/payment-notices";
 import { legalCopy } from "@/lib/legal/copy";
 import { BASE, MICRO_PER_CENT, txUrl } from "@/lib/usdc";
 import { reportVisit, visitContext } from "@/lib/visit-client";
 import { confirmUsdcPayment, type UsdcResult } from "./actions";
+import { forgetPending, getPending, IDLE, payOrCheck, subscribePending } from "./usdc-flow";
 
 type Eip1193 = { request(args: { method: string; params?: unknown[] }): Promise<unknown> };
 
@@ -57,73 +59,109 @@ export function UsdcPay({
   username: string;
   firstName: string;
   address: string;
-  amountCents: number;
+  /** null while the amount is invalid: new transfers are blocked, but a transfer already sent can still be confirmed. */
+  amountCents: number | null;
   name: string;
   message: string;
 }) {
   const router = useRouter();
   const [hash, setHash] = useState("");
+  // A transfer being sent, or sent and not confirmed yet. Survives switching payment tabs, not a reload.
+  const { sending, hash: sent } = useSyncExternalStore(
+    subscribePending,
+    () => getPending(username),
+    () => IDLE,
+  );
   const [result, setResult] = useState<(UsdcResult & { hash?: string }) | null>(null);
   const [status, setStatus] = useState<string | null>(null);
-  const [pending, startTransition] = useTransition();
-  const amount = usdcAmount(amountCents);
+  const amount = amountCents === null ? null : usdcAmount(amountCents);
   const copy = legalCopy();
 
-  function confirm(txHash: string) {
+  async function confirm(txHash: string): Promise<UsdcResult> {
     setResult(null);
     setStatus("Checking the payment on Base…");
-    startTransition(async () => {
-      const res = await confirmUsdcPayment({ username, txHash, name, message, visit: visitContext() });
-      setStatus(null);
-      setResult({ ...res, hash: txHash });
-      if (res.ok) {
-        setHash("");
-        router.refresh();
-      }
-    });
+    let res: UsdcResult;
+    try {
+      res = await confirmUsdcPayment({ username, txHash, name, message, visit: visitContext() });
+    } catch {
+      res = { ok: false, message: "We couldn't check the payment. Please try again." };
+    }
+    setStatus(null);
+    if (res.ok) {
+      setHash("");
+      router.refresh();
+    }
+    return res;
+  }
+
+  async function sendTransfer(wallet: Eip1193) {
+    if (amountCents === null) throw new Error("the amount isn't valid.");
+    setStatus("Confirm in your wallet…");
+    const [from] = (await wallet.request({ method: "eth_requestAccounts" })) as string[];
+    await switchToBase(wallet);
+    return (await wallet.request({
+      method: "eth_sendTransaction",
+      params: [{ from, to: BASE.usdc, data: transferData(address, BigInt(amountCents) * MICRO_PER_CENT) }],
+    })) as string;
   }
 
   async function payWithWallet() {
-    reportVisit(username, "start");
     const wallet = getWallet();
-    if (!wallet) {
-      setResult({
-        ok: false,
-        message: "No browser wallet found. Send USDC from any wallet or exchange, then paste the transaction hash below.",
-      });
-      return;
+    if (!sent && !sending) {
+      // An invalid amount stops a new transfer, never the check of one already sent.
+      if (amountCents === null) return;
+      reportVisit(username, "start");
+      if (!wallet) {
+        setResult({
+          ok: false,
+          message: "No browser wallet found. Send USDC from any wallet or exchange, then paste the transaction hash below.",
+        });
+        return;
+      }
     }
     setResult(null);
-    try {
-      setStatus("Confirm in your wallet…");
-      const [from] = (await wallet.request({ method: "eth_requestAccounts" })) as string[];
-      await switchToBase(wallet);
-      const txHash = (await wallet.request({
-        method: "eth_sendTransaction",
-        params: [{ from, to: BASE.usdc, data: transferData(address, BigInt(amountCents) * MICRO_PER_CENT) }],
-      })) as string;
-      confirm(txHash);
-    } catch (error) {
-      setStatus(null);
-      const code = (error as { code?: number }).code;
-      setResult({
-        ok: false,
-        message:
-          code === 4001
-            ? "You cancelled the payment in your wallet."
-            : `Your wallet couldn't send it: ${(error as { message?: string }).message ?? "unknown error"}`,
-      });
-    }
+    const res = await payOrCheck(username, { send: () => sendTransfer(wallet as Eip1193), check: confirm });
+    setStatus(null);
+    setResult(res);
   }
 
-  const busy = pending || status !== null;
+  // The only way back to paying while a transfer is pending, and never the main button: a failed transfer has no other exit.
+  function forgetSent() {
+    forgetPending(username);
+    setResult(null);
+  }
+
+  const busy = status !== null || !!sending;
 
   return (
     <div className="mt-5 space-y-4">
-      <button type="button" onClick={payWithWallet} disabled={busy} className="btn-iris w-full py-4 text-[15px]">
-        {status ?? `Pay ${amount} USDC with wallet`} {!busy && <ArrowUpRight />}
+      <button type="button" onClick={payWithWallet} disabled={busy || (amount === null && !sent)} className="btn-iris w-full py-4 text-[15px]">
+        {status ??
+          (sending
+            ? "Confirm in your wallet…"
+            : sent
+              ? "Check status"
+              : amount === null
+                ? "Pay with wallet"
+                : `Pay ${amount} USDC with wallet`)}{" "}
+        {!busy && !sent && <ArrowUpRight />}
       </button>
+      {sent && (
+        <p className="text-[13px] text-muted">
+          Your transfer was sent and is waiting for confirmation. Check status looks at it again; it won&apos;t open your
+          wallet.{" "}
+          <a href={txUrl(sent)} target="_blank" rel="noreferrer" className="font-semibold text-ink underline underline-offset-2">
+            View on Basescan
+          </a>
+          . If it shows the transfer failed, you can{" "}
+          <button type="button" onClick={forgetSent} disabled={busy} className="font-semibold text-ink underline underline-offset-2">
+            start a new payment
+          </button>
+          .
+        </p>
+      )}
 
+      {amount !== null && (
       <div className="rounded-xl border border-line bg-paper p-4 text-sm">
         <p className="text-muted">
           Or send exactly <span className="font-semibold text-ink">{amount} USDC</span> on{" "}
@@ -148,49 +186,46 @@ export function UsdcPay({
         </dl>
         <UsdcNetworkWarning className="mt-3" />
       </div>
-
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
-          reportVisit(username, "start");
-          confirm(hash);
-        }}
-        className="space-y-2"
-      >
-        <label htmlFor="tx" className="text-xs text-muted">
-          Sent it manually? Paste the transaction hash so it shows up on this page.
-        </label>
-        <div className="flex gap-2">
-          <input
-            id="tx"
-            value={hash}
-            onChange={(e) => setHash(e.target.value.trim())}
-            placeholder="0x…"
-            spellCheck={false}
-            autoComplete="off"
-            className="field min-w-0 flex-1 font-mono text-[13px]"
-          />
-          <button type="submit" disabled={busy || !hash} className="btn-line shrink-0 px-4 py-2.5 text-xs">
-            Confirm
-          </button>
-        </div>
-      </form>
-
-      {result && (
-        <p
-          role={result.ok ? "status" : "alert"}
-          className={`rounded-xl border px-3.5 py-2.5 text-sm ${
-            result.ok ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-red-200 bg-red-50 text-red-800"
-          }`}
-        >
-          {result.message}{" "}
-          {result.hash && result.ok && (
-            <a href={txUrl(result.hash)} target="_blank" rel="noreferrer" className="font-semibold underline">
-              View on Basescan
-            </a>
-          )}
-        </p>
       )}
+
+      <div>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            reportVisit(username, "start");
+            void confirm(hash).then((res) => setResult({ ...res, hash }));
+          }}
+          className="space-y-2"
+        >
+          <label htmlFor="tx" className="text-xs text-muted">
+            Sent it manually? Paste the transaction hash so it shows up on this page.
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="tx"
+              value={hash}
+              onChange={(e) => setHash(e.target.value.trim())}
+              placeholder="0x…"
+              spellCheck={false}
+              autoComplete="off"
+              className="field min-w-0 flex-1 font-mono text-[13px]"
+            />
+            <button type="submit" disabled={busy || !hash} className="btn-line shrink-0 px-4 py-2.5 text-xs">
+              Confirm
+            </button>
+          </div>
+        </form>
+        {result && (
+          <Message tone={result.ok ? "success" : "error"} role={result.ok ? "status" : "alert"} className="mt-2">
+            {result.message}{" "}
+            {result.hash && result.ok && (
+              <a href={txUrl(result.hash)} target="_blank" rel="noreferrer" className="font-semibold underline underline-offset-2">
+                View on Basescan
+              </a>
+            )}
+          </Message>
+        )}
+      </div>
 
       <div>
         <p className="text-center text-[13px] text-muted">

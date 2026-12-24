@@ -33,9 +33,19 @@ function encode(params: Params, prefix = "", out = new URLSearchParams()): URLSe
   return out;
 }
 
-async function stripeFetch<T>(key: string, method: "GET" | "POST", path: string, params?: Params): Promise<T> {
+/** A Stripe call that hangs must not hold a page (or the cron) forever. */
+const STRIPE_TIMEOUT_MS = 15_000;
+
+async function stripeFetch<T>(
+  key: string,
+  method: "GET" | "POST",
+  path: string,
+  params?: Params,
+  signal?: AbortSignal,
+): Promise<T> {
   const body = params ? encode(params).toString() : "";
   const url = `https://api.stripe.com/v1${path}${method === "GET" && body ? `?${body}` : ""}`;
+  const timeout = AbortSignal.timeout(STRIPE_TIMEOUT_MS);
   const res = await fetch(url, {
     method,
     headers: {
@@ -44,11 +54,14 @@ async function stripeFetch<T>(key: string, method: "GET" | "POST", path: string,
     },
     body: method === "POST" ? body : undefined,
     cache: "no-store",
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   const data = (await res.json().catch(() => null)) as { error?: { message?: string; code?: string } } | null;
   if (!res.ok) {
     throw new StripeApiError(data?.error?.message ?? `Stripe request failed (${res.status})`, res.status, data?.error?.code);
   }
+  // Not a StripeApiError: Stripe didn't reject anything, so callers treat it as Stripe being unreachable.
+  if (!data) throw new Error(`Stripe sent a response we couldn't read (${res.status})`);
   return data as T;
 }
 
@@ -107,8 +120,8 @@ export function createDonationCheckout(
   });
 }
 
-export function retrieveCheckoutSession(key: string, sessionId: string) {
-  return stripeFetch<CheckoutSession>(key, "GET", `/checkout/sessions/${encodeURIComponent(sessionId)}`);
+export function retrieveCheckoutSession(key: string, sessionId: string, signal?: AbortSignal) {
+  return stripeFetch<CheckoutSession>(key, "GET", `/checkout/sessions/${encodeURIComponent(sessionId)}`, undefined, signal);
 }
 
 /**

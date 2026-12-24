@@ -18,7 +18,7 @@ export function BundleOptions({ value, onChange }: { value: number | null; onCha
             }`}
           >
             <span className="block text-lg font-bold leading-tight tracking-[-0.04em] text-ink">{units}M</span>
-            <span className={`block text-[11px] max-[360px]:text-[10px] ${active ? "text-iris" : "text-muted"}`}>AI tokens × {units}</span>
+            <span className={`block text-[11px] max-[360px]:text-[10px] ${active ? "text-iris-ink" : "text-muted"}`}>AI tokens × {units}</span>
           </button>
         );
       })}

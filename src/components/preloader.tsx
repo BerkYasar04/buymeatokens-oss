@@ -15,8 +15,9 @@ export function Preloader() {
   // "in" on the server and on the first render in the browser alike, so hydration always matches the server HTML.
   const [phase, setPhase] = useState<"in" | "out" | "gone">("in");
 
-  // Played already in this tab (a reload, a full page load, or a client-side navigation back to "/"): drop it before
-  // paint. On a load the head script has hidden it in CSS already; the classes are put back in case React reset <html>.
+  // Played already on an earlier visit (a reload, a new tab, a full page load, or a client-side navigation back to
+  // "/"): drop it before paint. On a load the head script has hidden it in CSS already; the classes are put back in
+  // case React reset <html>.
   useLayoutEffect(() => {
     if (!introAlreadyPlayed()) return;
     document.documentElement.classList.add("bmt-intro-seen", "bmt-ready");

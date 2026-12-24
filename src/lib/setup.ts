@@ -1,21 +1,31 @@
 // The guided setup at /onboarding/<step>, in order. Shared by the server pages and the client stepper.
 // `users.setup_progress` counts finished steps; `users.setup_done_at` is set when the last one is done.
 // Creators who had a page before the guided setup existed are marked done by a one-time migration.
+// The setup asks only for what a page needs before it can take support: its name, the project and a way to get paid,
+// with payments last so the setup ends on the step that makes the page live. The description, token use, goal and links
+// are added later in Settings; there is no price to set (src/lib/pricing.ts).
 
 export const SETUP_STEPS = [
   { slug: "name", label: "Name" },
-  { slug: "payments", label: "Payments" },
-  { slug: "price", label: "Price" },
   { slug: "project", label: "Project" },
-  { slug: "description", label: "Description" },
-  { slug: "tokens", label: "Token use" },
-  { slug: "goal", label: "Goal" },
-  { slug: "socials", label: "Socials" },
+  { slug: "payments", label: "Payments" },
 ] as const;
 
 export type SetupSlug = (typeof SETUP_STEPS)[number]["slug"];
 
 type SetupState = { username: string | null; setupProgress: number; setupDoneAt: number | null };
+
+const SETTINGS = "/dashboard/settings";
+
+/** Steps the setup used to have, and the Settings field each one moved to. Old links land there, or resume the setup. */
+export const MOVED_STEPS: Record<string, string> = {
+  // The price is gone: every page uses 1M AI tokens = $1 (src/lib/pricing.ts).
+  price: SETTINGS,
+  description: `${SETTINGS}#about`,
+  tokens: `${SETTINGS}#token-use`,
+  goal: `${SETTINGS}#goal`,
+  socials: `${SETTINGS}#links`,
+};
 
 export function stepIndex(slug: string): number {
   return SETUP_STEPS.findIndex((s) => s.slug === slug);
@@ -39,11 +49,14 @@ export function previousSlug(slug: SetupSlug): SetupSlug | null {
   return SETUP_STEPS[stepIndex(slug) - 1]?.slug ?? null;
 }
 
-/** Steps finished so far. A claimed page name always counts; a finished setup counts as all of them. */
+/**
+ * Steps finished so far. A claimed page name always counts; a finished setup counts as all of them. Until the setup is
+ * marked done the last step stays open, also for a count saved while the setup had more steps.
+ */
 export function setupProgress(user: SetupState): number {
   if (!user.username) return 0;
   if (user.setupDoneAt !== null) return SETUP_STEPS.length;
-  return Math.min(SETUP_STEPS.length, Math.max(1, user.setupProgress));
+  return Math.min(SETUP_STEPS.length - 1, Math.max(1, user.setupProgress));
 }
 
 /** A step can be opened once every step before it is finished (or skipped). */
@@ -55,36 +68,5 @@ export function canOpenStep(user: SetupState, slug: SetupSlug): boolean {
 export function resumePath(user: SetupState): string {
   if (!user.username) return stepPath("name");
   if (user.setupDoneAt !== null) return "/dashboard";
-  const progress = setupProgress(user);
-  return progress >= SETUP_STEPS.length ? stepPath("done") : stepPath(SETUP_STEPS[progress].slug);
-}
-
-type PageFields = SetupState & {
-  stripeKeyEnc: string | null;
-  usdcAddress: string | null;
-  paypalEmail: string | null;
-  projectUrl: string | null;
-  bio: string;
-  tokenUse: string;
-  thankYou: string;
-  goalUnits: number | null;
-  socials: Record<string, string | undefined>;
-};
-
-/**
- * Whether each step has something on the page. Price always has a value and "No goal" is a real answer,
- * so those two count once the creator has passed them.
- */
-export function filledSteps(user: PageFields): Record<SetupSlug, boolean> {
-  const passed = (slug: SetupSlug) => stepIndex(slug) < setupProgress(user);
-  return {
-    name: Boolean(user.username),
-    payments: Boolean(user.stripeKeyEnc || user.usdcAddress || user.paypalEmail),
-    price: passed("price"),
-    project: Boolean(user.projectUrl),
-    description: Boolean(user.bio.trim()),
-    tokens: Boolean(user.tokenUse.trim() || user.thankYou.trim()),
-    goal: user.goalUnits !== null || passed("goal"),
-    socials: Object.values(user.socials).some(Boolean),
-  };
+  return stepPath(SETUP_STEPS[setupProgress(user)].slug);
 }

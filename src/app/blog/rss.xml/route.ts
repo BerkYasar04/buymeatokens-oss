@@ -1,15 +1,16 @@
-import { categoryOf, getAllPosts } from "@/lib/blog";
+import { categoryOf } from "@/lib/blog";
+import { getPublishedPosts } from "@/lib/blog-store";
 import { appUrl } from "@/lib/config";
 
-export const dynamic = "force-static";
+export const dynamic = "force-dynamic";
 
 function escapeXml(value: string): string {
   return value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&apos;");
 }
 
-export function GET() {
+export async function GET() {
   const base = appUrl();
-  const posts = getAllPosts();
+  const posts = await getPublishedPosts();
   const items = posts
     .map((post) => {
       const url = `${base}/blog/${post.slug}`;

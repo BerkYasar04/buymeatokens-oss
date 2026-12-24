@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState, useId, useState } from "react";
 import { joinWaitlistAction, type WaitlistState } from "@/app/waitlist-actions";
+import { Message } from "./form-message";
 import { ArrowUpRight } from "./icons";
 import { SubmitButton } from "./submit-button";
 
@@ -67,9 +68,9 @@ export function WaitlistForm({ livePageHref }: { livePageHref: string }) {
         </SubmitButton>
       </form>
       {state.error && (
-        <p role="alert" className="mt-3 pl-2 text-sm font-medium text-red-700">
+        <Message role="alert" className="mt-2">
           {state.error}
-        </p>
+        </Message>
       )}
       <div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-3 pl-2">
         {liveLink}

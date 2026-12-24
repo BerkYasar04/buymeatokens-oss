@@ -34,7 +34,7 @@ export async function MostSupported() {
     const shown = new Set(cards.map((c) => c.username));
     const picks = (await discoverCreators(SHOWN + cards.length).catch(failed)).filter((p) => !shown.has(p.username));
     for (const p of picks.slice(0, SHOWN - cards.length)) {
-      cards.push({ username: p.username, name: p.displayName || p.username, avatarUrl: p.avatarUrl, detail: `@${p.username}`, rank: null });
+      cards.push({ username: p.username, name: p.displayName || p.username, avatarUrl: p.avatarUrl, detail: `${p.projectName ? `${p.projectName} · ` : ""}@${p.username}`, rank: null });
     }
   }
   if (cards.length === 0) return null;

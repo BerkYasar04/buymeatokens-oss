@@ -241,6 +241,29 @@ describe("the visit route", () => {
     expect(await rows("page_visits")).toEqual([expect.objectContaining({ source: "github", views: 1, visitors: 1 })]);
   });
 
+  it("attributes from the referring host alone, and still accepts a full URL from an older client", async () => {
+    const secret = "/u/jane/inbox?token=hunter2#frag";
+    expect(classifyVisit({ referrer: "dev.to" })).toEqual({ source: "site", detail: "dev.to" });
+    expect(classifyVisit({ referrer: "www.GitHub.com" })).toEqual({ source: "github", detail: "" });
+    expect(classifyVisit({ referrer: "javascript:alert(1)" }).source).toBe("direct");
+    expect(classifyVisit({ referrer: "dev.to" })).toEqual(classifyVisit({ referrer: `https://dev.to${secret}` }));
+
+    expect((await beacon({ kind: "view", ref: "", referrer: "news.ycombinator.com" })).status).toBe(204);
+    await beacon({ kind: "view", ref: "", referrer: `https://dev.to${secret}` }, { "x-real-ip": "203.0.113.8" });
+    const stored = await rows("page_visits");
+    expect(stored.map((r) => [r.source, r.detail])).toEqual(expect.arrayContaining([["hackernews", ""], ["site", "dev.to"]]));
+    expect(JSON.stringify(await rows("page_visits"))).not.toMatch(/hunter2|inbox|token|frag/);
+  });
+
+  it("drops events whose fields have the wrong type and ignores extra fields", async () => {
+    await beacon({ kind: "view", referrer: { host: "dev.to" } });
+    await beacon({ kind: "view", ref: 7 });
+    await beacon("null");
+    expect(await rows("page_visits")).toEqual([]);
+    await beacon({ kind: "view", referrer: "dev.to", url: "https://dev.to/private?x=1", extra: [1] });
+    expect(await rows("page_visits")).toEqual([expect.objectContaining({ source: "site", detail: "dev.to" })]);
+  });
+
   it("ignores other sites, bots, the creator's own visits and junk, and always answers 204", async () => {
     await creator("other");
     const answers = [

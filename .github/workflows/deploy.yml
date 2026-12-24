@@ -79,15 +79,21 @@ jobs:
       - name: Deploy
         id: deploy
         if: steps.latest.outputs.current == 'true'
+        env:
+          BLOG_PUBLISH_TOKEN: ${{ secrets.BLOG_PUBLISH_TOKEN }}
         run: |
-          url="$(npx --yes vercel@67.0.0 deploy --prod --yes --token "$VERCEL_TOKEN")"
+          runtime_env=()
+          if [ -n "$BLOG_PUBLISH_TOKEN" ]; then
+            runtime_env+=(--env "BLOG_PUBLISH_TOKEN=$BLOG_PUBLISH_TOKEN")
+          fi
+          url="$(npx --yes vercel@67.0.0 deploy --prod --yes --token "$VERCEL_TOKEN" "${runtime_env[@]}")"
           echo "url=${url}" >> "$GITHUB_OUTPUT"
           echo "Deployed ${SHA} to production: ${url}" >> "$GITHUB_STEP_SUMMARY"
 
       - name: Smoke test
         if: steps.latest.outputs.current == 'true'
         run: |
-          for path in / /api/badge/renanuya; do
+          for path in / /api/badge/renanuya /blog /blog/rss.xml; do
             code="$(curl -s -o /dev/null -w '%{http_code}' --retry 3 --retry-delay 5 "https://buymeatokens.com${path}")"
             echo "${path} -> ${code}"
             if [ "$code" != "200" ]; then

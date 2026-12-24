@@ -9,11 +9,15 @@ import { GET as llmsFull } from "@/app/llms-full.txt/route";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import { SiteFooter } from "@/components/site-footer";
-import { getAllPosts, getPost } from "@/lib/blog";
+import { getBundledPublishedPosts } from "@/lib/blog";
 import { homepageJsonLd, organizationJsonLd, PRODUCT_IMAGE, SITE_SUMMARY, softwareJsonLd, websiteJsonLd } from "@/lib/seo";
 import { nameRule } from "@/lib/username-rules";
 
 vi.mock("@/lib/db", () => ({ query: vi.fn().mockRejectedValue(new Error("Database unavailable")), str: (value: unknown) => String(value ?? "") }));
+vi.mock("@/lib/blog-store", async () => {
+  const { getBundledPublishedPosts } = await import("@/lib/blog");
+  return { getPublishedPosts: async () => getBundledPublishedPosts() };
+});
 
 const base = "https://buymeatokens.com";
 const retired = ["/alternatives", "/alternatives/buy-me-a-coffee", "/alternatives/ko-fi", "/blog/buy-me-a-coffee-alternatives-developers"];
@@ -21,7 +25,7 @@ beforeEach(() => vi.stubEnv("APP_URL", base));
 afterEach(() => vi.unstubAllEnvs());
 
 describe("search discovery", () => {
-  it("omits retired pages from the sitemap even when the database is unavailable", async () => {
+  it("omits retired pages from the sitemap even when the creator query is unavailable", async () => {
     const urls = (await sitemap()).map((entry) => entry.url);
     expect(urls).toContain(base);
     expect(urls).toContain(`${base}/about`);
@@ -34,7 +38,7 @@ describe("search discovery", () => {
   it("publishes neutral AI discovery documents with current access terms", async () => {
     vi.stubEnv("EARLY_ACCESS_OPEN", "false");
     for (const handler of [llms, llmsFull]) {
-      const response = handler();
+      const response = await handler();
       expect(response.headers.get("Content-Type")).toBe("text/plain; charset=utf-8");
       const text = await response.text();
       expect(text).toContain("Buy Me a Tokens");
@@ -55,8 +59,9 @@ describe("search discovery", () => {
   });
 
   it("removes the retired article from blog lists and all editorial links", () => {
-    expect(getPost("buy-me-a-coffee-alternatives-developers")).toBeUndefined();
-    for (const post of getAllPosts()) {
+    const posts = getBundledPublishedPosts();
+    expect(posts.some((post) => post.slug === "buy-me-a-coffee-alternatives-developers")).toBe(false);
+    for (const post of posts) {
       for (const path of retired) expect(post.body).not.toContain(`](${path})`);
       expect(`${post.title} ${post.description} ${post.keywords.join(" ")} ${post.body}`).not.toMatch(/buy[ -]?me[ -]?a[ -]?coffee/i);
     }

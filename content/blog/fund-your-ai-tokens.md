@@ -47,7 +47,7 @@ With [buymeatokens](/), setup takes a few minutes:
 
 1. **Sign in with GitHub** and pick your page name, so your page lives at `buymeatokens.com/yourname`.
 2. **Connect how you get paid.** Stripe (with a restricted key that can only create checkout sessions), PayPal, or a USDC wallet on Base. Money goes **directly** to your account or wallet; buymeatokens doesn't hold funds.
-3. **Set your price** per 1M-token bundle. Supporters choose 1M, 3M or 5M bundles, or a custom amount.
+3. **Link the project people will support.** Supporters pick 5M, 10M or 25M AI tokens, or any amount; every page uses 1M tokens = $1.
 4. **Add the badge** to your README. It shows a live count of tokens your community has bought you:
 
 ```markdown

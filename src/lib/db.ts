@@ -155,6 +155,15 @@ CREATE TABLE IF NOT EXISTS schema_migrations (
 );
 ALTER TABLE schema_migrations ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS lifetime_free_granted_at BIGINT;
+-- A photo the creator uploaded (src/lib/avatars.ts). While it is set, GitHub sign-ins keep their avatar_url.
+ALTER TABLE users ADD COLUMN IF NOT EXISTS avatar_uploaded_at BIGINT;
+CREATE TABLE IF NOT EXISTS user_avatars (
+  user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+  content_type TEXT NOT NULL,
+  data TEXT NOT NULL,
+  updated_at BIGINT NOT NULL
+);
+ALTER TABLE user_avatars ENABLE ROW LEVEL SECURITY;
 WITH first_run AS (
   INSERT INTO schema_migrations (id, applied_at)
   VALUES ('lifetime-free-existing-creators-v1', (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000)::bigint)
@@ -238,6 +247,19 @@ WITH first_run AS (
 UPDATE users SET setup_done_at = first_run.applied_at
 FROM first_run
 WHERE username IS NOT NULL AND setup_done_at IS NULL;
+-- The guided setup went from eight steps (name, payments, price, project, description, tokens, goal, socials) to
+-- three (name, project, payments); the others moved to Settings. setup_progress counts steps by position, so this
+-- runs once (ledger) and puts creators who are partway through on the new scale: past the old project step (4 or
+-- more) only payments is left, otherwise the project step is next. Nobody is marked done: payments always comes up.
+WITH first_run AS (
+  INSERT INTO schema_migrations (id, applied_at)
+  VALUES ('guided-setup-three-steps-v1', (EXTRACT(EPOCH FROM CURRENT_TIMESTAMP) * 1000)::bigint)
+  ON CONFLICT (id) DO NOTHING
+  RETURNING applied_at
+)
+UPDATE users SET setup_progress = CASE WHEN setup_progress >= 4 THEN 2 ELSE 1 END
+FROM first_run
+WHERE setup_done_at IS NULL AND setup_progress > 0;
 
 -- Creators reply to and like (heart) supporters' messages. Both show under the message on their page.
 ALTER TABLE donations ADD COLUMN IF NOT EXISTS reply TEXT;
@@ -414,8 +436,8 @@ CREATE TABLE IF NOT EXISTS webhook_test_limits (
   count INTEGER NOT NULL
 );
 ALTER TABLE webhook_test_limits ENABLE ROW LEVEL SECURITY;
--- USDC payment records (src/lib/usdc-payments.ts): one row per submitted transaction, written before the chain is asked,
--- so an RPC outage leaves something to re-check. status: sent -> verifying -> confirmed | failed | expired.
+-- USDC payment records (src/lib/usdc-payments.ts): one row per payment: created before the transfer ('pending', no hash yet) or when a hash is submitted, written before the chain is asked,
+-- so an RPC outage leaves something to re-check. status: pending -> sent -> verifying -> confirmed | failed | expired.
 -- A verifying row older than its lease is taken over (the process holding it died). The counted payment is still the
 -- donations row; its unique tx_hash is what keeps a transfer from counting twice.
 CREATE TABLE IF NOT EXISTS usdc_payments (
@@ -423,8 +445,8 @@ CREATE TABLE IF NOT EXISTS usdc_payments (
   creator_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   address TEXT NOT NULL,
   network TEXT NOT NULL DEFAULT 'base',
-  tx_hash TEXT NOT NULL,
-  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent', 'verifying', 'confirmed', 'failed', 'expired')),
+  tx_hash TEXT,
+  status TEXT NOT NULL DEFAULT 'sent' CHECK (status IN ('sent', 'verifying', 'confirmed', 'failed', 'expired', 'pending')),
   amount_cents INTEGER,
   reason TEXT,
   supporter_name TEXT NOT NULL DEFAULT '',
@@ -439,6 +461,10 @@ CREATE TABLE IF NOT EXISTS usdc_payments (
   UNIQUE (creator_id, tx_hash)
 );
 CREATE INDEX IF NOT EXISTS usdc_payments_open ON usdc_payments(status, last_checked_at);
+ALTER TABLE usdc_payments ALTER COLUMN tx_hash DROP NOT NULL;
+ALTER TABLE usdc_payments DROP CONSTRAINT IF EXISTS usdc_payments_status_check;
+ALTER TABLE usdc_payments ADD CONSTRAINT usdc_payments_status_check
+  CHECK (status IN ('sent', 'verifying', 'confirmed', 'failed', 'expired', 'pending'));
 ALTER TABLE usdc_payments ENABLE ROW LEVEL SECURITY;
 -- Stream alerts (src/lib/stream-alerts.ts): SHA-256 of the secret in the creator's browser source URL. NULL = off.
 ALTER TABLE users ADD COLUMN IF NOT EXISTS alerts_token_hash TEXT;
@@ -468,8 +494,55 @@ CREATE INDEX IF NOT EXISTS username_redirects_user ON username_redirects(user_id
 ALTER TABLE username_redirects ENABLE ROW LEVEL SECURITY;
 ALTER TABLE users ADD COLUMN IF NOT EXISTS username_changed_at BIGINT;
 
+-- Discord role verification (src/lib/discord-roles.ts): the token of each private reply to the role message, kept so
+-- the reply can be deleted 10 seconds after its link is opened. The token is encrypted. Discord expires interaction
+-- tokens after 15 minutes, and rows older than that are deleted.
+CREATE TABLE IF NOT EXISTS discord_replies (
+  id TEXT PRIMARY KEY,
+  application_id TEXT NOT NULL,
+  token TEXT NOT NULL,
+  created_at BIGINT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS discord_replies_created ON discord_replies(created_at);
+ALTER TABLE discord_replies ENABLE ROW LEVEL SECURITY;
+
+CREATE TABLE IF NOT EXISTS blog_posts (
+  slug TEXT PRIMARY KEY CHECK (slug ~ '^[a-z0-9]+(-[a-z0-9]+)*$'),
+  title TEXT NOT NULL CHECK (length(btrim(title)) > 0),
+  description TEXT NOT NULL CHECK (length(btrim(description)) > 0),
+  answer TEXT NOT NULL DEFAULT '',
+  published_on DATE NOT NULL DEFAULT ((now() AT TIME ZONE 'UTC')::date),
+  updated_on DATE CHECK (updated_on >= published_on),
+  category TEXT NOT NULL CHECK (category IN ('coding-agents', 'api-costs', 'prompting', 'token-basics', 'open-source')),
+  keywords TEXT NOT NULL DEFAULT '',
+  featured BOOLEAN NOT NULL DEFAULT false,
+  draft BOOLEAN NOT NULL DEFAULT true,
+  body TEXT NOT NULL CHECK (length(btrim(body)) > 0)
+);
+CREATE INDEX IF NOT EXISTS blog_posts_published ON blog_posts(published_on DESC, featured DESC, title) WHERE NOT draft;
+ALTER TABLE blog_posts ENABLE ROW LEVEL SECURITY;
+
 ALTER TABLE users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE donations ENABLE ROW LEVEL SECURITY;
+
+-- PayPal partial refunds. amount_cents and units are what still counts; the refunded_* columns are what was taken off
+-- them, so what was paid is always amount_cents + refunded_cents. One row per refund notification: its txn_id makes a
+-- redelivery count once, and a refund that arrives before its payment waits here (applied_at IS NULL).
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS refunded_cents INTEGER NOT NULL DEFAULT 0;
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS refunded_units INTEGER NOT NULL DEFAULT 0;
+CREATE TABLE IF NOT EXISTS paypal_refunds (
+  refund_txn_id TEXT PRIMARY KEY,
+  parent_txn_id TEXT NOT NULL,
+  cents INTEGER NOT NULL,
+  created_at BIGINT NOT NULL,
+  applied_at BIGINT
+);
+CREATE INDEX IF NOT EXISTS paypal_refunds_parent ON paypal_refunds(parent_txn_id);
+ALTER TABLE paypal_refunds ENABLE ROW LEVEL SECURITY;
+
+-- Re-checking expired Stripe checkouts: when one was last asked about, and when Stripe itself said it expired.
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS stripe_checked_at BIGINT;
+ALTER TABLE donations ADD COLUMN IF NOT EXISTS stripe_closed_at BIGINT;
 `;
 
 export type Row = Record<string, unknown>;

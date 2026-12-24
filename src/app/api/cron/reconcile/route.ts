@@ -24,7 +24,8 @@ export async function GET(req: Request) {
   await pruneVisitorMarks().catch((error) => reportError("[cron] visitor marks", error));
   await pruneOpsEvents().catch((error) => reportError("[cron] prune alerts", error));
   await pruneWebhookDeliveries().catch((error) => reportError("[cron] prune webhooks", error));
-  const stripe = await syncAll();
+  // A Stripe outage must not use up the whole function; what's left is picked up on the next run or dashboard visit.
+  const stripe = await syncAll(AbortSignal.timeout(30_000));
   // After Stripe, so slow RPCs can't starve the Stripe reconciliation, and with what is left of the function's time.
   const budgetMs = Math.max(0, Math.min(20_000, 50_000 - (Date.now() - started)));
   const usdc = await recheckUsdcPayments(Date.now(), 200, budgetMs).catch((error) => reportError("[cron] usdc recheck", error));

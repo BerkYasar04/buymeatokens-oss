@@ -18,12 +18,10 @@ import { SCHEMA, query } from "../src/lib/db";
 import { checkReadme } from "../src/lib/readme-github";
 import { readmeUsernames } from "../src/lib/readme-status";
 import { integrationRepo, integrationsCsv, listIntegrations, parseRepositories, repoIntegration, scanReadmes, trackCreatorRepositories, trackRepositories } from "../src/lib/readme-integration";
-import { ReadmeIntegrationStatus } from "../src/components/readme-integration";
 import { scanReadmesAction } from "../src/app/admin/readme/actions";
 import ReadmeAdminPage from "../src/app/admin/readme/page";
 import { GET as exportCsv } from "../src/app/admin/readme/export/route";
 import { GET as cron } from "../src/app/api/cron/readme-integrations/route";
-import { checkMyReadmeAction } from "../src/app/dashboard/readme-actions";
 
 const NOW = 1_800_000_000_000;
 let now = NOW;
@@ -212,7 +210,7 @@ describe("persistent adoption tracking", () => {
   });
 });
 
-describe("admin, creator and cron entry points", () => {
+describe("admin and cron entry points", () => {
   it("enforces admin access on the page, action and CSV route before any requests", async () => {
     const fetchMock = provider();
     for (const viewer of [null, { ...admin, login: "other" }, { ...admin, authId: "dev:owner" }]) {
@@ -271,19 +269,5 @@ describe("admin, creator and cron entry points", () => {
     await trackRepositories(["owner/project"]);
     const res = await cron(new Request("http://localhost/api/cron/readme-integrations", { headers: { authorization: "Bearer test-secret" } }));
     expect(await res.json()).toEqual({ checked: 1, deferred: false });
-  });
-
-  it("checks only the signed-in creator's stored project and renders every status without exposing account data", async () => {
-    provider();
-    expect((await checkMyReadmeAction()).message).toContain("README checked");
-    expect((await listIntegrations())[0].repo).toBe("owner/project");
-    mocks.requireCreator.mockResolvedValue({ ...admin, projectUrl: "https://example.com" });
-    expect((await checkMyReadmeAction()).error).toContain("GitHub project");
-    for (const status of ["pending", "integrated", "not_integrated", "previously_integrated", "check_failed"] as const) {
-      const html = renderToStaticMarkup(<ReadmeIntegrationStatus integration={{ repo: "owner/project", status, usernames: [], checkedAt: status === "pending" ? null : NOW, lastIntegratedAt: null }} />);
-      expect(html).toContain("Project README:");
-      expect(html).not.toContain("undefined");
-      expect(html).not.toContain("github:1");
-    }
   });
 });

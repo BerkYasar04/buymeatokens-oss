@@ -4,9 +4,9 @@ import { useRef, useState } from "react";
 import { trackBadgeCopy } from "@/app/dashboard/badge-actions";
 import { CopyFailure } from "@/components/copy-failure";
 import { copyToClipboard } from "@/lib/clipboard";
-import type { BadgeStyle } from "@/lib/creator-activity";
+import type { BadgeCopyKind } from "@/lib/creator-activity";
 
-export function CopyButton({ value, label = "Copy", badgeStyle }: { value: string; label?: string; badgeStyle?: BadgeStyle }) {
+export function CopyButton({ value, label = "Copy", badgeStyle }: { value: string; label?: string; badgeStyle?: BadgeCopyKind }) {
   const [copied, setCopied] = useState(false);
   const [failed, setFailed] = useState(false);
   const [pending, setPending] = useState(false);

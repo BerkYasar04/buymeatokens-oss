@@ -10,7 +10,7 @@ import { SiteFooter } from "./site-footer";
 import { SiteHeader } from "./site-header";
 
 /** Renders a legal text exactly as written: its own "#" title, numbered "##" sections, lists and tables. */
-export function LegalMarkdown({ children }: { children: string }) {
+export function LegalMarkdown({ children, newTabLinks = false }: { children: string; newTabLinks?: boolean }) {
   return (
     <div className="legal-prose">
       <Markdown
@@ -22,6 +22,7 @@ export function LegalMarkdown({ children }: { children: string }) {
           h3: ({ children }) => <h3 id={slugify(textOf(children))}>{children}</h3>,
           a: ({ href, children }) => {
             if (!href) return <span>{children}</span>;
+            if (newTabLinks && !href.startsWith("#")) return <a href={href} target="_blank" rel="noopener noreferrer">{children}</a>;
             if (href.startsWith("/") || href.startsWith("#")) return <Link href={href}>{children}</Link>;
             return <a href={href} rel="noopener noreferrer">{children}</a>;
           },
