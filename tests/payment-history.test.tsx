@@ -3,19 +3,24 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 
 // Where each payment stands, on the Account page and in the CSV. The states are reached the way they are in production:
-// through the functions that the PayPal IPN, Stripe reconciliation and the expiry job call. Real SQL, in memory.
-const testDb = vi.hoisted(() => ({ db: null as unknown as PGlite }));
+// through the functions that the PayPal IPN, Stripe reconciliation, the USDC check and the expiry jobs call. Real SQL,
+// in memory; only the answer from Base is made up.
+const mocks = vi.hoisted(() => ({ db: null as unknown as PGlite, base: null as unknown as () => unknown }));
 vi.mock("../src/lib/db", async (importOriginal) => {
   const original = await importOriginal<typeof import("../src/lib/db")>();
   return {
     ...original,
     query: async (sql: string, args: unknown[] = []) => {
       let index = 0;
-      const result = await testDb.db.query(sql.replace(/\?/g, () => `$${++index}`), args);
+      const result = await mocks.db.query(sql.replace(/\?/g, () => `$${++index}`), args);
       return { rows: result.rows, rowsAffected: result.affectedRows ?? 0 };
     },
   };
 });
+vi.mock("../src/lib/usdc", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("../src/lib/usdc")>()),
+  checkUsdcTransfer: async () => mocks.base(),
+}));
 
 import { PaymentHistory } from "../src/app/dashboard/account/payment-history";
 import { SupportItem } from "../src/components/creator-profile";
@@ -32,7 +37,8 @@ import {
   markStripeClosed,
 } from "../src/lib/donations";
 import { listExportRows } from "../src/lib/payment-export";
-import { CONFIRMED_SHOWN, UNCONFIRMED_SHOWN, paymentHistory } from "../src/lib/payment-history";
+import { CONFIRMED_SHOWN, UNRESOLVED_SHOWN, paymentHistory } from "../src/lib/payment-history";
+import { attemptUsdcPayment, createUsdcPayment, openUsdcPayment, recheckUsdcPayments } from "../src/lib/usdc-payments";
 
 const HOUR = 3_600_000;
 const DAY = 24 * HOUR;
@@ -52,43 +58,53 @@ async function stripeCheckout(fields: Checkout = {}) {
 const expire = () => expireStale(now - 48 * HOUR);
 
 let transfers = 0;
-async function usdcRecord(status: string, { hash = `0x${++transfers}`, reason = null }: { hash?: string | null; reason?: string | null } = {}) {
-  await query(
-    `INSERT INTO usdc_payments (id, creator_id, address, tx_hash, status, reason, supporter_name, created_at, expires_at)
-     VALUES (?, 'maker', '0xwallet', ?, ?, ?, 'Kai', ?, ?)`,
-    [`usdc-${status}-${hash}`, hash, status, reason, now, now + 3 * DAY],
-  );
+/** A supporter submits a transaction, and the site asks Base about it once. */
+async function submitTransfer(base: () => unknown) {
+  mocks.base = base;
+  const input = { creatorId: "maker", address: "0xwallet", txHash: `0x${++transfers}`, supporterName: "Kai", message: "" };
+  await attemptUsdcPayment(await openUsdcPayment(input, now), now);
 }
+const rpcDown = () => {
+  throw new Error("RPC down");
+};
+const neverSeen = () => ({ ok: false, reason: "pending" });
+const tooOld = () => ({ ok: false, reason: "too_old" });
 
 const history = () => paymentHistory("maker", now);
-const states = async () => {
-  const { confirmed, unconfirmed } = await history();
-  return [...confirmed, ...unconfirmed].map((payment) => payment.state);
+/** The states of the payments, and how much isn't confirmed. */
+const summary = async () => {
+  const { confirmed, unresolvedTotal, pending } = await history();
+  return { confirmed: confirmed.map((payment) => payment.state), unresolved: unresolvedTotal, pending };
 };
+const NOTHING = { confirmed: [], unresolved: 0, pending: 0 };
 const html = async () => renderToStaticMarkup(<PaymentHistory history={await history()} />);
 
 beforeAll(async () => {
-  testDb.db = new PGlite();
-  await testDb.db.exec(SCHEMA);
+  mocks.db = new PGlite();
+  await mocks.db.exec(SCHEMA);
 });
 beforeEach(async () => {
-  await testDb.db.exec("TRUNCATE users CASCADE; TRUNCATE paypal_refunds");
+  await mocks.db.exec("TRUNCATE users CASCADE; TRUNCATE paypal_refunds");
   now = START;
   vi.spyOn(Date, "now").mockImplementation(() => now);
+  vi.spyOn(console, "error").mockImplementation(() => {});
   for (const id of ["maker", "other"]) {
     await query("INSERT INTO users (id, auth_id, username, created_at) VALUES (?, ?, ?, 1)", [id, `github:${id}`, id]);
   }
 });
 afterEach(() => vi.restoreAllMocks());
-afterAll(async () => testDb.db.close());
+afterAll(async () => mocks.db.close());
 
 describe("a PayPal payment", () => {
+  const paid = async (txn = "TXN1") => markPaypalPaid(await paypalCheckout(), txn, 1000, 10);
+
   it("is pending, settled, partially refunded, then reversed", async () => {
     const id = await paypalCheckout();
-    expect(await states()).toEqual(["pending"]);
+    expect(await summary()).toEqual({ ...NOTHING, pending: 1 });
 
     now += HOUR;
     await markPaypalPaid(id, "TXN1", 1000, 10);
+    expect(await summary()).toEqual({ ...NOTHING, confirmed: ["settled"] });
     expect((await history()).confirmed).toEqual([
       { id, state: "settled", method: "paypal", at: now, sentCents: 1000, refundedCents: 0, supporterName: "Ada" },
     ]);
@@ -97,93 +113,144 @@ describe("a PayPal payment", () => {
     expect((await history()).confirmed[0]).toMatchObject({ state: "partially_refunded", sentCents: 1000, refundedCents: 200 });
 
     await markPaypalReversed("TXN1", "REFUND2", 800);
-    expect(await history()).toMatchObject({
-      confirmed: [{ state: "reversed", sentCents: 1000, refundedCents: 1000 }],
-      unconfirmed: [],
-    });
+    expect((await history()).confirmed[0]).toMatchObject({ state: "reversed", sentCents: 1000, refundedCents: 1000 });
   });
 
-  it("leaves the list when nobody finished it, because PayPal never says so", async () => {
+  it("doesn't claim to know what went back when nobody recorded it", async () => {
+    const reversed = { state: "reversed", sentCents: 1000, refundedCents: null };
+    // PayPal's message didn't say how much, first at once and then after a refund that did say.
+    await paid();
+    await markPaypalReversed("TXN1");
+    expect((await history()).confirmed[0]).toMatchObject(reversed);
+    now += HOUR;
+    await paid("TXN2");
+    await markPaypalReversed("TXN2", "REFUND1", 200);
+    await markPaypalReversed("TXN2");
+    expect((await history()).confirmed[0]).toMatchObject(reversed);
+
+    // Before partial refunds were tracked, a $2 refund took the whole payment off and left no other trace. One that
+    // arrives now is recorded, but doesn't say what the first one was.
+    now += HOUR;
+    await paid("OLD");
+    await query("UPDATE donations SET status = 'failed' WHERE tx_hash = 'OLD'");
+    expect((await history()).confirmed[0]).toMatchObject(reversed);
+    await markPaypalReversed("OLD", "REFUND2", 1000);
+    expect((await history()).confirmed[0]).toMatchObject(reversed);
+
+    expect((await listExportRows("maker")).map((r) => [r.amount, r.status, r.refundedAmount])).toEqual(Array(3).fill(["10.00", "reversed", ""]));
+    expect(await html()).toContain("PayPal · refund amount not recorded");
+  });
+
+  it("is gone when nobody finished it, because PayPal never says so", async () => {
     await paypalCheckout();
     now += 49 * HOUR;
     await expire();
-    expect(await states()).toEqual([]);
+    expect(await summary()).toEqual(NOTHING);
   });
 });
 
 describe("a Stripe payment", () => {
   it("is unresolved once we stop waiting, and settled when Stripe says it was paid after all", async () => {
     const id = await stripeCheckout();
-    expect(await states()).toEqual(["pending"]);
+    expect(await summary()).toEqual({ ...NOTHING, pending: 1 });
 
     now += 49 * HOUR;
     await expire();
-    expect(await states()).toEqual(["unresolved"]);
+    expect(await history()).toMatchObject({ unresolved: [{ id, method: "stripe", at: START, cents: 1000 }], unresolvedTotal: 1, pending: 0 });
 
     await markPaid(id);
-    expect(await history()).toMatchObject({ confirmed: [{ id, state: "settled", at: START }], unconfirmed: [] });
+    expect(await history()).toMatchObject({ confirmed: [{ id, state: "settled", at: START }], unresolvedTotal: 0 });
   });
 
-  it("leaves the list when Stripe says nobody paid", async () => {
+  it("is gone when Stripe says nobody paid", async () => {
     const id = await stripeCheckout();
     now += 49 * HOUR;
     await expire();
     await markStripeClosed(id);
-    expect(await states()).toEqual([]);
+    expect(await summary()).toEqual(NOTHING);
   });
 
   it("is unresolved only for as long as the daily job keeps asking", async () => {
     await stripeCheckout();
     now += 30 * DAY;
     await expire();
-    expect(await states()).toEqual(["unresolved"]);
+    expect((await summary()).unresolved).toBe(1);
     now += 1;
-    expect(await states()).toEqual([]);
+    expect((await summary()).unresolved).toBe(0);
   });
 
   it("never shows a checkout that couldn't be opened, though it is stored as failed like a reversal", async () => {
     await markStatus(await checkout(), "failed");
-    expect(await states()).toEqual([]);
+    expect(await summary()).toEqual(NOTHING);
     expect(await listExportRows("maker")).toEqual([]);
   });
 });
 
 describe("a USDC transfer", () => {
-  it("is listed from its hash until the network answers", async () => {
-    await usdcRecord("sent", { reason: "pending" });
-    await usdcRecord("verifying");
-    await usdcRecord("expired", { reason: "rpc_error" });
-    // Settled ones are counted by their donations row; refused ones, and records without a transfer, are nothing.
-    for (const status of ["confirmed", "failed"]) await usdcRecord(status);
-    for (const status of ["pending", "expired"]) await usdcRecord(status, { hash: null });
-    // Anyone can submit a made-up hash. One the network never saw in three days may not claim to have been paid.
-    await usdcRecord("expired", { reason: "pending" });
-    const { confirmed, unconfirmed, unconfirmedTotal } = await history();
-    expect(confirmed).toEqual([]);
-    expect(unconfirmed.map((payment) => payment.state)).toEqual(["unresolved", "pending", "pending"]);
-    expect(unconfirmed.every((payment) => payment.method === "usdc" && payment.cents === null)).toBe(true);
-    expect(unconfirmedTotal).toBe(3);
+  it("is pending while Base can't be asked, then unresolved", async () => {
+    await submitTransfer(rpcDown);
+    expect(await summary()).toEqual({ ...NOTHING, pending: 1 });
+    now += 3 * DAY;
+    await recheckUsdcPayments(now);
+    expect(await history()).toMatchObject({ unresolved: [{ method: "usdc", at: START, cents: null }], pending: 0 });
+  });
+
+  it("is counted once it is confirmed, and gone when Base refuses it", async () => {
+    await submitTransfer(() => ({ ok: true, amountCents: 1250 }));
+    await submitTransfer(() => ({ ok: false, reason: "no_transfer" }));
+    expect(await history()).toMatchObject({ confirmed: [{ state: "settled", method: "usdc", sentCents: 1250 }], unresolvedTotal: 0, pending: 0 });
+  });
+
+  it("can't claim to have been paid when Base never saw it, or it is too old to count", async () => {
+    // Anyone can submit these: a made-up hash, or any old transfer to the creator's public address.
+    await submitTransfer(neverSeen);
+    await submitTransfer(tooOld);
+    // The first may still show up. The second already has its answer.
+    expect(await summary()).toEqual({ ...NOTHING, pending: 1 });
+    now += 3 * DAY;
+    await recheckUsdcPayments(now);
+    expect(await summary()).toEqual(NOTHING);
+  });
+
+  it("isn't one until a transaction is submitted", async () => {
+    await createUsdcPayment({ creatorId: "maker", address: "0xwallet", expectedAmountCents: 500, now });
+    expect(await summary()).toEqual(NOTHING);
+    now += 3 * DAY;
+    await recheckUsdcPayments(now);
+    expect(await summary()).toEqual(NOTHING);
   });
 });
 
-describe("the two lists", () => {
-  it("keeps unconfirmed checkouts from hiding a payment, and never repeats a name typed into one", async () => {
+describe("what isn't confirmed", () => {
+  it("never hides a payment, or an unresolved one, and never repeats a name typed into it", async () => {
     await markPaypalPaid(await paypalCheckout(), "TXN1", 1000, 10);
-    await stripeCheckout({ supporterName: "Typed and left" });
+    const lost = await stripeCheckout({ supporterName: "Typed and left" });
     now += 49 * HOUR;
     await expire();
     for (let i = 0; i < 30; i++) await stripeCheckout({ supporterName: "Typed and left" });
 
     const result = await history();
     expect(result.confirmed).toHaveLength(1);
-    expect(result.unconfirmed).toHaveLength(UNCONFIRMED_SHOWN);
-    expect(result.unconfirmedTotal).toBe(31);
-    // The one that may have been paid comes first, however many checkouts were opened since.
-    expect(result.unconfirmed[0].state).toBe("unresolved");
+    expect(result.unresolved.map((payment) => payment.id)).toEqual([lost]);
+    expect(result.pending).toBe(30);
     expect(JSON.stringify(result)).not.toContain("Typed and left");
   });
 
-  it("shows the newest payments first and says when there are older ones", async () => {
+  it("lists the newest unresolved ones and counts the rest", async () => {
+    for (let i = 0; i < UNRESOLVED_SHOWN + 2; i++) {
+      now += 1;
+      await stripeCheckout();
+    }
+    now += 49 * HOUR;
+    await expire();
+    const { unresolved, unresolvedTotal } = await history();
+    expect(unresolved.map((payment) => payment.at)).toEqual([7, 6, 5, 4, 3].map((i) => START + i));
+    expect(unresolvedTotal).toBe(UNRESOLVED_SHOWN + 2);
+  });
+});
+
+describe("the payments", () => {
+  it("come newest first, and say when there are older ones", async () => {
     for (let i = 0; i <= CONFIRMED_SHOWN; i++) {
       now += HOUR;
       await markPaypalPaid(await paypalCheckout({ supporterName: `S${i}` }), `TXN${i}`, 1000, 10);
@@ -194,12 +261,12 @@ describe("the two lists", () => {
     expect(confirmed[0].supporterName).toBe(`S${CONFIRMED_SHOWN}`);
   });
 
-  it("leaves out test mode and other creators", async () => {
-    await markPaid(await stripeCheckout({ stripeMode: "test" }));
-    await stripeCheckout({ stripeMode: "test" });
-    await markPaid(await stripeCheckout({ creatorId: "other" }));
-    await stripeCheckout({ creatorId: "other" });
-    expect(await states()).toEqual([]);
+  it("leave out test mode and other creators", async () => {
+    for (const fields of [{ stripeMode: "test" }, { creatorId: "other" }] satisfies Checkout[]) {
+      await markPaid(await stripeCheckout(fields));
+      await stripeCheckout(fields);
+    }
+    expect(await summary()).toEqual(NOTHING);
   });
 });
 
@@ -217,12 +284,12 @@ async function oneOfEach() {
 }
 
 describe("the amounts", () => {
-  it("add up to the dashboard's total, on the page and in the file", async () => {
+  it("add up to the creator's total the way the page and the docs say, on the page and in the file", async () => {
     await oneOfEach();
     const { cents } = await getStats("maker", "live");
     expect(cents).toBe(2500);
-    const { confirmed } = await history();
-    expect(confirmed.reduce((sum, p) => sum + p.sentCents - p.refundedCents, 0)).toBe(cents);
+    const kept = (await history()).confirmed.filter((p) => p.state !== "reversed");
+    expect(kept.reduce((sum, p) => sum + p.sentCents - p.refundedCents!, 0)).toBe(cents);
 
     const rows = await listExportRows("maker");
     expect(rows.map((r) => [r.supporterLabel, r.amount, r.refundedAmount, r.status])).toEqual([
@@ -231,7 +298,7 @@ describe("the amounts", () => {
       ["anonymous", "5.00", "5.00", "reversed"],
       ["Lin", "7.00", "0.00", "settled"],
     ]);
-    expect(rows.reduce((sum, r) => sum + Number(r.amount) - Number(r.refundedAmount), 0)).toBe(25);
+    expect(rows.filter((r) => r.status !== "reversed").reduce((sum, r) => sum + Number(r.amount) - Number(r.refundedAmount), 0)).toBe(25);
   });
 });
 
@@ -242,30 +309,29 @@ describe("on the Account page", () => {
     expect(page).toContain("$2 of $10 refunded");
     for (const text of ["$8", "Settled", "Partially refunded", "Reversed", "Someone", "Dec 1, 2026 · Stripe"]) expect(page).toContain(text);
     expect(page).toMatch(/<s [^>]*>\$5<\/s>/);
-    expect(page).not.toContain("Not confirmed");
+    for (const text of ["Unresolved", "pending", "not recorded"]) expect(page).not.toContain(text);
   });
 
   it("sets apart what isn't confirmed, and says what to do about an unresolved one", async () => {
-    for (let i = 0; i < 7; i++) await stripeCheckout();
-    let page = await html();
-    expect(page).toContain("No confirmed payments yet.");
-    expect(page).toContain("Not confirmed");
-    expect(page).toContain("And 2 more.");
-    expect(page).not.toContain("look for it in your own account");
+    await stripeCheckout();
+    await submitTransfer(rpcDown);
+    expect(await html()).toContain("2 pending.");
+    expect(await html()).not.toContain("Unresolved");
 
-    now += 49 * HOUR;
+    now += 3 * DAY;
     await expire();
-    await usdcRecord("expired");
-    page = await html();
-    expect(page).toContain("look for it in your own account");
-    expect(page).toContain("USDC transfer");
-    expect(page).toContain("Amount unknown");
+    await recheckUsdcPayments(now);
+    const page = await html();
+    expect(page).toContain("Look for them in your own account.");
+    for (const text of ["No confirmed payments yet.", "Stripe checkout", "$10", "USDC transfer", "Amount unknown"]) expect(page).toContain(text);
+    expect(page).not.toContain("pending");
+    expect(page).not.toContain("Ada");
   });
 
   it("is one line when there is nothing", async () => {
     const page = await html();
     expect(page).toContain("No confirmed payments yet.");
-    expect(page).not.toContain("Not confirmed");
+    for (const text of ["Unresolved", "pending"]) expect(page).not.toContain(text);
   });
 });
 

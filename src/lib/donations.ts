@@ -137,13 +137,15 @@ export async function markPaypalPaid(id: string, txnId: string, amountCents: num
 
 /** "Everything", for a refund or reversal whose amount isn't known. */
 const WHOLE_PAYMENT = 2_147_483_647;
+/** How the id of such a refund starts, so nobody takes WHOLE_PAYMENT for an amount PayPal reported. */
+export const UNREAD_REFUND = "whole:";
 
 /**
  * Takes a PayPal refund or reversal of `txnId` off the support. `refundId` is PayPal's txn_id of the refund, so a
  * redelivery counts once. Recording and applying are separate statements on purpose: whichever of this and
  * markPaypalPaid commits last sees the other, so neither order loses the refund.
  */
-export async function markPaypalReversed(txnId: string, refundId = `whole:${txnId}`, cents = WHOLE_PAYMENT) {
+export async function markPaypalReversed(txnId: string, refundId = `${UNREAD_REFUND}${txnId}`, cents = WHOLE_PAYMENT) {
   await query(
     `INSERT INTO paypal_refunds (refund_txn_id, parent_txn_id, cents, created_at) VALUES (?, ?, ?, ?)
      ON CONFLICT (refund_txn_id) DO NOTHING`,

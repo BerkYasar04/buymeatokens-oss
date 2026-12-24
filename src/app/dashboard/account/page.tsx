@@ -112,8 +112,9 @@ export default async function AccountPage() {
         <PaymentHistory history={history} />
         <PaymentExportLink username={user.username} detailed />
         <p className="max-w-2xl text-xs leading-relaxed">
-          A refunded or reversed payment stays in the file, with its status and the amount refunded. Refunds you make in
-          Stripe aren&apos;t reported to us, so a card payment stays settled here.
+          Refunded and reversed payments stay in the file. For what you kept, subtract the refunded amounts and leave out
+          the reversed payments. We don&apos;t hear about refunds and disputes in Stripe, or about PayPal reversals that
+          were canceled later, so those payments don&apos;t change here.
         </p>
       </Section>
 

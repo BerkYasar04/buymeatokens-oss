@@ -124,7 +124,8 @@ describe("download", () => {
       `2026-11-25T12:00:00Z,10.00,USDC,usdc_base,'=cmd|' /C calc'!A0,0x${"a".repeat(64)},settled,0.00`,
       // The amount is what the supporter sent, as the note next to the button says; what went back has its own column.
       "2026-11-25T12:00:01Z,10.00,USD,paypal,anonymous,PARTLY1,partially_refunded,2.00",
-      "2026-11-25T12:00:02Z,5.00,USD,paypal,anonymous,REVERSED1,reversed,5.00",
+      // Reversed before refunds were recorded: how much went back isn't known, so it isn't made up.
+      "2026-11-25T12:00:02Z,5.00,USD,paypal,anonymous,REVERSED1,reversed,",
       "",
     ]);
   });

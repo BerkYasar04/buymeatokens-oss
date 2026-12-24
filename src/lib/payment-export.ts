@@ -1,5 +1,5 @@
 import { num, query, str } from "./db";
-import { CONFIRMED_SQL, confirmedState, type ConfirmedPayment } from "./payment-history";
+import { CONFIRMED_SQL, STATE_COLUMNS, confirmedState, type ConfirmedPayment } from "./payment-history";
 
 // A creator's payment history as CSV, for their own records. It is built only from what buymeatokens recorded:
 //   stripe     Checkout payments made through the creator's page (confirmed with Stripe)
@@ -8,7 +8,8 @@ import { CONFIRMED_SQL, confirmedState, type ConfirmedPayment } from "./payment-
 // USDC sent straight to the wallet without that confirmation, and anything paid outside buymeatokens, was never
 // recorded and is not in the file. Test-mode payments are left out, and nothing is invented for missing values.
 // A payment that was refunded or reversed stays in the file, so it doesn't vanish from a creator's records: `amount` is
-// what the supporter sent, `refunded_amount` what went back, and `status` where that leaves it (payment-history.ts).
+// what the supporter sent, as the note next to the button promises, `refunded_amount` what went back (empty when that
+// isn't known), and `status` where that leaves it (payment-history.ts).
 // Checkouts that were never confirmed aren't payments and aren't in it.
 // CSV has no comment syntax, so the coverage note is shown next to the download button instead.
 
@@ -19,7 +20,7 @@ export const PAYMENT_EXPORT_COLUMNS = [
   "payment_method",
   "supporter_label",
   "provider_reference",
-  // Added later, at the end, so a spreadsheet or script that reads the first six columns still works.
+  // Added later, at the end, so the first six stay where they were. Adding up `amount` alone counts refunds too.
   "status",
   "refunded_amount",
 ] as const;
@@ -34,6 +35,7 @@ export type ExportRow = {
   supporterLabel: string;
   providerReference: string;
   status: ConfirmedPayment["state"];
+  /** "" when it isn't known. */
   refundedAmount: string;
 };
 
@@ -54,7 +56,7 @@ export function plainAmount(cents: number): string {
 /** The creator's own live payments that were confirmed, oldest first. Only the columns the export needs are read. */
 export async function listExportRows(creatorId: string): Promise<ExportRow[]> {
   const rs = await query(
-    `SELECT method, status, amount_cents, refunded_cents, currency, supporter_name, stripe_session_id, tx_hash, paid_at, created_at
+    `SELECT method, currency, supporter_name, stripe_session_id, tx_hash, paid_at, created_at, ${STATE_COLUMNS}
      FROM donations
      WHERE creator_id = ? AND stripe_mode = 'live' AND ${CONFIRMED_SQL}
      ORDER BY COALESCE(paid_at, created_at) ASC, id ASC`,
@@ -74,7 +76,7 @@ export async function listExportRows(creatorId: string): Promise<ExportRow[]> {
       supporterLabel: name || "anonymous",
       providerReference: (method === "stripe" ? str(r.stripe_session_id) : str(r.tx_hash)) ?? "",
       status: state,
-      refundedAmount: plainAmount(refundedCents),
+      refundedAmount: refundedCents === null ? "" : plainAmount(refundedCents),
     };
   });
 }
